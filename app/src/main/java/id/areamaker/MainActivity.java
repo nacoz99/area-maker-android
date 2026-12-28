@@ -7,16 +7,18 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
+import java.io.InputStream;
+import android.content.pm.PackageInstaller;
+import android.app.ProgressDialog;
+import android.app.PendingIntent;
 import org.json.JSONObject;
 import java.util.Scanner;
 import java.net.URL;
 import java.net.HttpURLConnection;
 import android.provider.Settings;
-import android.os.Environment;
 import android.content.IntentFilter;
 import android.content.Context;
 import android.content.BroadcastReceiver;
-import android.app.DownloadManager;
 import android.app.AlertDialog;
 import android.provider.MediaStore;
 import android.webkit.*;
@@ -32,13 +34,19 @@ public class MainActivity extends Activity {
     private GeolocationPermissions.Callback izinLokasi;
     private String asal, isiCadangan;
     private Uri fotoKamera;
-    private long idUnduhan = -1;
     private static final String REPO_APK = "nacoz99/area-maker-apk";
 
-    private final BroadcastReceiver selesaiUnduh = new BroadcastReceiver() {
+    private static final String AKSI_PASANG = "id.areamaker.PASANG";
+
+    private final BroadcastReceiver hasilPasang = new BroadcastReceiver() {
         @Override
         public void onReceive(Context c, Intent i) {
-            if (i.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -2) == idUnduhan) pasang();
+            int status = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+            if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                startActivity((Intent) i.getParcelableExtra(Intent.EXTRA_INTENT));
+            } else if (status != PackageInstaller.STATUS_SUCCESS) {
+                info("Pemasangan gagal: " + i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
+            }
         }
     };
 
@@ -123,14 +131,14 @@ public class MainActivity extends Activity {
 
         web.loadUrl("https://" + HOST + "/index.html");
 
-        registerReceiver(selesaiUnduh, new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
-                Context.RECEIVER_EXPORTED);
+        getWindow().setStatusBarColor(0xFFC8102E);
+        registerReceiver(hasilPasang, new IntentFilter(AKSI_PASANG), Context.RECEIVER_NOT_EXPORTED);
         cekUpdate();
     }
 
     @Override
     protected void onDestroy() {
-        unregisterReceiver(selesaiUnduh);
+        unregisterReceiver(hasilPasang);
         super.onDestroy();
     }
 
@@ -164,32 +172,62 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    private void unduh(String url, long versi) {
-        DownloadManager.Request r = new DownloadManager.Request(Uri.parse(url));
-        r.setTitle("Update Area Maker");
-        r.setMimeType("application/vnd.android.package-archive");
-        r.setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS,
-                "AreaMaker-" + versi + "-" + System.currentTimeMillis() + ".apk");
-        idUnduhan = getSystemService(DownloadManager.class).enqueue(r);
-        pesan("Mengunduh update...");
+    private void info(String teks) {
+        if (isFinishing()) return;
+        new AlertDialog.Builder(this).setMessage(teks).setPositiveButton("OK", null).show();
     }
 
-    private void pasang() {
-        Uri apk = getSystemService(DownloadManager.class).getUriForDownloadedFile(idUnduhan);
-        if (apk == null) {
-            pesan("Unduhan update gagal");
-            return;
-        }
+    private void unduh(String url, long versi) {
         if (!getPackageManager().canRequestPackageInstalls()) {
-            pesan("Izinkan pemasangan, lalu buka ulang Area Maker");
+            pesan("Aktifkan izin ini, kembali, lalu buka ulang Area Maker");
             startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                     Uri.parse("package:" + getPackageName())));
             return;
         }
-        Intent i = new Intent(Intent.ACTION_VIEW);
-        i.setDataAndType(apk, "application/vnd.android.package-archive");
-        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        startActivity(i);
+        ProgressDialog proses = new ProgressDialog(this);
+        proses.setMessage("Mengunduh update...");
+        proses.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);
+        proses.setCancelable(false);
+        proses.show();
+
+        new Thread(() -> {
+            PackageInstaller pemasang = getPackageManager().getPackageInstaller();
+            try {
+                HttpURLConnection k = (HttpURLConnection) new URL(url).openConnection();
+                k.setConnectTimeout(15000);
+                k.setReadTimeout(30000);
+                long total = k.getContentLengthLong();
+                int id = pemasang.createSession(new PackageInstaller.SessionParams(
+                        PackageInstaller.SessionParams.MODE_FULL_INSTALL));
+                try (PackageInstaller.Session sesi = pemasang.openSession(id)) {
+                    try (InputStream masuk = k.getInputStream();
+                         OutputStream keluar = sesi.openWrite("apk", 0, total)) {
+                        byte[] buf = new byte[65536];
+                        long sudah = 0;
+                        int n;
+                        while ((n = masuk.read(buf)) > 0) {
+                            keluar.write(buf, 0, n);
+                            sudah += n;
+                            if (total > 0) proses.setProgress((int) (sudah * 100 / total));
+                        }
+                        sesi.fsync(keluar);
+                    }
+                    PendingIntent kabar = PendingIntent.getBroadcast(this, id,
+                            new Intent(AKSI_PASANG).setPackage(getPackageName()),
+                            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
+                    sesi.commit(kabar.getIntentSender());
+                } catch (Exception e) {
+                    pemasang.abandonSession(id);
+                    throw e;
+                }
+                runOnUiThread(proses::dismiss);
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    proses.dismiss();
+                    info("Update gagal: " + e.getMessage());
+                });
+            }
+        }).start();
     }
 
     @JavascriptInterface

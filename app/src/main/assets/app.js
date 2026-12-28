@@ -178,13 +178,24 @@ $('#bBatal').onclick = () => $('#dForm').close();
 document.querySelectorAll('[data-tutup]').forEach(b => b.onclick = () => b.closest('dialog').close());
 map.on('contextmenu', e => bukaForm(null, e.latlng));
 
-let ikuti = true;
+let ikuti = true, akurasi = Infinity;
 navigator.geolocation?.watchPosition(p => {
-  posisi = L.latLng(p.coords.latitude, p.coords.longitude);
+  const baru = L.latLng(p.coords.latitude, p.coords.longitude);
+  const teliti = p.coords.accuracy;
+  if (posisi) {
+    // Abaikan goyangan GPS saat diam: titik hanya pindah kalau jaraknya berarti
+    const jauh = map.distance(posisi, baru);
+    const jalan = p.coords.speed > 1;
+    const lebihTeliti = teliti < akurasi * 0.6;
+    if (!lebihTeliti && teliti > 50 && jauh < teliti) return;
+    if (!lebihTeliti && !jalan && jauh < Math.max(12, teliti)) return;
+  }
+  posisi = baru;
+  akurasi = teliti;
   if (!titikSaya) titikSaya = L.circleMarker(posisi, { radius: 8, color: '#fff', fillColor: '#1a73e8', fillOpacity: 1 }).addTo(map);
   titikSaya.setLatLng(posisi);
   if (ikuti) { map.setView(posisi, 17); ikuti = false; }
-}, e => console.warn(e.message), { enableHighAccuracy: true });
+}, e => console.warn(e.message), { enableHighAccuracy: true, maximumAge: 0 });
 
 $('#bLokasi').onclick = () => posisi ? map.setView(posisi, 18) : alert('Lokasi belum didapat. Nyalakan GPS dan izinkan lokasi di browser.');
 $('#bTambah').onclick = () => {
