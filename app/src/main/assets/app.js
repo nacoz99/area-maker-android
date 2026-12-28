@@ -338,6 +338,27 @@ function cariResiTersimpan() {
         $('#dAntar').showModal();
       }
     }));
+    // AREA_MAKER_STAGE_6_NAVIGASI
+    aksi.append(el('button', 'Navigasi ke alamat', {
+      onclick: () => {
+        const lat = Number(b.lat);
+        const lng = Number(b.lng);
+
+        if (!Number.isFinite(lat) || !Number.isFinite(lng) ||
+            Math.abs(lat) > 90 || Math.abs(lng) > 180 ||
+            (lat === 0 && lng === 0)) {
+          alert('Koordinat penerima belum tersedia atau tidak valid.');
+          return;
+        }
+
+        const tujuan = encodeURIComponent(lat + ',' + lng);
+        const url = 'https://www.google.com/maps/dir/?api=1&destination='
+          + tujuan + '&travelmode=driving';
+
+        window.open(url, '_blank');
+      }
+    }));
+
     item.append(aksi);
     wadah.append(item);
   });
