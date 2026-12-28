@@ -29,6 +29,9 @@ import android.content.BroadcastReceiver;
 import android.app.AlertDialog;
 import android.provider.MediaStore;
 import android.webkit.*;
+import com.google.mlkit.vision.barcode.common.Barcode;
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions;
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning;
 import android.widget.Toast;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -260,6 +263,21 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
                 });
             }
         }).start();
+    }
+
+    // Pemindai bawaan Google Play, tidak perlu izin kamera
+    @JavascriptInterface
+    public void pindaiResi() {
+        runOnUiThread(() -> {
+            GmsBarcodeScannerOptions opsi = new GmsBarcodeScannerOptions.Builder()
+                    .setBarcodeFormats(Barcode.FORMAT_CODE_128, Barcode.FORMAT_QR_CODE)
+                    .enableAutoZoom()
+                    .build();
+            GmsBarcodeScanning.getClient(this, opsi).startScan()
+                    .addOnSuccessListener(k -> web.evaluateJavascript(
+                            "window.resi && resi(" + JSONObject.quote(k.getRawValue()) + ")", null))
+                    .addOnFailureListener(e -> pesan("Pemindai belum siap. Cek internet, lalu coba lagi."));
+        });
     }
 
     @JavascriptInterface

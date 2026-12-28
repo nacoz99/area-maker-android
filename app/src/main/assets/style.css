@@ -47,3 +47,12 @@ li button{width:100%;text-align:left;border:0;padding:4px 0}
 #bUtara[hidden]{display:none}
 .jalan{background:none;border:0}
 .jalan span{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-size:14px;font-weight:600;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000,0 0 2px #000;pointer-events:none}
+.aksi button.utama{color:#fff}
+#statusResi{margin:10px 0;padding:10px;border:2px solid var(--merah);border-radius:8px}
+#statusResi p{margin:4px 0 8px;white-space:pre-line;overflow-wrap:anywhere}
+#statusResi[hidden]{display:none}
+#cariAntar{margin-top:10px}
+.resi{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:14px}
+.resi span{flex:1;overflow-wrap:anywhere}
+.resi.sorot span{font-weight:700;color:var(--merah)}
+li .resi button{width:auto;padding:6px 10px;border:1px solid var(--garis)}

@@ -102,7 +102,7 @@ function kartu(b) {
   k.append(aksi);
   return k;
 }
-// Daftar antaran: [{id, selesai}] sesuai urutan jalan
+// Daftar antaran: [{id, selesai, resi: []}] sesuai urutan jalan
 const KUNCI_ANTAR = 'areamaker-antar';
 let antar = [];
 try { antar = JSON.parse(localStorage.getItem(KUNCI_ANTAR)) || []; } catch {}
@@ -143,18 +143,58 @@ function urutkan(terjauhDulu) {
   const rute = susun(posisi, antar.filter(x => !x.selesai).map(x => x.id));
   // Terjauh dulu = rute yang sama dibalik, sehingga antar sambil jalan pulang
   if (terjauhDulu) rute.reverse();
-  antar = [...rute.map(id => ({ id })), ...antar.filter(x => x.selesai)];
+  // pakai objek lama supaya nomor resi tidak hilang
+  antar = [...rute.map(id => antar.find(x => x.id === id)), ...antar.filter(x => x.selesai)];
   simpanAntar();
 }
+// Resi yang baru dipindai dan belum punya penerima, dan resi yang sedang dicari
+let resiBaru = null, sorot = null;
+function pasang(id) {
+  let x = antar.find(a => a.id === id);
+  if (!x) antar.push(x = { id });
+  if (resiBaru) {
+    x.resi = [...(x.resi || []), resiBaru];
+    delete x.selesai;
+    sorot = resiBaru; resiBaru = null;
+  }
+  $('#cariAntar').value = '';
+  simpanAntar();
+}
+function statusResi() {
+  const w = $('#statusResi');
+  const x = sorot && antar.find(a => a.resi?.includes(sorot));
+  w.hidden = !resiBaru && !x;
+  w.replaceChildren();
+  if (resiBaru) {
+    w.append(el('strong', `Resi ${resiBaru} belum punya penerima`),
+      el('p', 'Cari nama yang tertulis di paket, lalu ketuk untuk memasangnya. Belum tersimpan? Tandai rumahnya dulu, lalu buka Antar lagi.'),
+      el('button', 'Batal', { onclick: () => { resiBaru = null; tampilAntar(); } }));
+  } else if (x) {
+    const ke = antar.filter(a => !a.selesai).indexOf(x) + 1;
+    w.append(el('strong', `Paket untuk ${buyer(x.id).nama}`),
+      el('p', `${sorot}\n${x.selesai ? 'Sudah ditandai selesai' : `Antaran ke-${ke}`}, ${x.resi.length} paket`));
+  }
+}
+// Dipanggil Android setelah barcode terbaca
+window.resi = teks => {
+  const r = String(teks).replace(/\s/g, '').toUpperCase();
+  if (!/^[A-Z0-9-]{8,30}$/.test(r)) { alert('Itu bukan nomor resi. Arahkan ke barcode resi di paket.'); return; }
+  const ada = antar.some(a => a.resi?.includes(r));
+  if (!ada && !r.startsWith('J') && !confirm(`${r} tidak seperti resi J&T. Tetap pakai?`)) return;
+  resiBaru = ada ? null : r;
+  sorot = ada ? r : null;
+  $('#cariAntar').value = '';
+  tampilAntar();
+  if (!$('#dAntar').open) $('#dAntar').showModal();
+  $('#dAntar').scrollTop = 0;
+};
 function tampilPilihan() {
   const q = $('#cariAntar').value.trim().toLowerCase();
-  const hasil = q ? data.filter(b => !antar.some(x => x.id === b.id) &&
+  const hasil = q ? data.filter(b => (resiBaru || !antar.some(x => x.id === b.id)) &&
     [b.nama, b.hp, b.area].join(' ').toLowerCase().includes(q)).slice(0, 5) : [];
   $('#pilihan').replaceChildren(...hasil.map(b => {
     const li = el('li');
-    li.append(el('button', `+ ${b.nama} (${b.area || b.hp || 'tanpa area'})`, { onclick: () => {
-      antar.push({ id: b.id }); $('#cariAntar').value = ''; simpanAntar();
-    }}));
+    li.append(el('button', `+ ${b.nama} (${b.area || b.hp || 'tanpa area'})`, { onclick: () => pasang(b.id) }));
     return li;
   }));
   if (q && !hasil.length) $('#pilihan').append(el('li', 'Tidak ada. Tandai rumahnya dulu.'));
@@ -162,6 +202,7 @@ function tampilPilihan() {
 function tampilAntar() {
   antar = antar.filter(x => buyer(x.id));
   tampilPilihan();
+  statusResi();
   let n = 0, dari = posisi;
   $('#urutan').replaceChildren(...antar.map(x => {
     const b = buyer(x.id), li = el('li');
@@ -173,16 +214,27 @@ function tampilAntar() {
     aksi.append(
       el('a', 'Rute', { target: '_blank', href: `https://www.google.com/maps/dir/?api=1&destination=${b.lat},${b.lng}` }),
       el('button', x.selesai ? 'Batalkan selesai' : 'Selesai', { onclick: () => { x.selesai = !x.selesai; simpanAntar(); } }));
+    if (resiBaru) aksi.append(el('button', 'Pasang resi di sini', { className: 'utama', onclick: () => pasang(x.id) }));
     li.append(aksi);
+    (x.resi || []).forEach(r => {
+      const brs = el('div', '', { className: r === sorot ? 'resi sorot' : 'resi' });
+      brs.append(el('span', r), el('button', 'Lepas', { onclick: () => {
+        if (!confirm(`Lepas resi ${r} dari ${b.nama}?`)) return;
+        x.resi = x.resi.filter(y => y !== r); simpanAntar();
+      }}));
+      li.append(brs);
+    });
     return li;
   }));
   if (!antar.length) $('#urutan').append(el('li', 'Cari buyer di atas untuk menambah paket.'));
 }
-$('#bAntar').onclick = () => { $('#cariAntar').value = ''; tampilAntar(); $('#dAntar').showModal(); };
+$('#bPindai').onclick = () => window.Android?.pindaiResi ? Android.pindaiResi() : alert('Pemindai hanya ada di aplikasi Android.');
+$('#bKetik').onclick = () => { const r = prompt('Ketik nomor resi'); if (r) window.resi(r); };
+$('#bAntar').onclick = () => { sorot = null; $('#cariAntar').value = ''; tampilAntar(); $('#dAntar').showModal(); };
 $('#cariAntar').oninput = tampilPilihan;
 $('#bDekat').onclick = () => urutkan(false);
 $('#bJauh').onclick = () => urutkan(true);
-$('#bKosong').onclick = () => { if (confirm('Kosongkan daftar antaran?')) { antar = []; simpanAntar(); } };
+$('#bKosong').onclick = () => { if (confirm('Kosongkan daftar antaran?')) { antar = []; resiBaru = sorot = null; simpanAntar(); } };
 
 function gambar() {
   const areas = [...new Set(data.map(b => b.area).filter(Boolean))].sort();
