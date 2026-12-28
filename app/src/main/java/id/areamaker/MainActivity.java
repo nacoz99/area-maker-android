@@ -2,10 +2,12 @@ package id.areamaker;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
+import android.provider.MediaStore;
 import android.webkit.*;
 import android.widget.Toast;
 import java.io.IOException;
@@ -18,6 +20,7 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> pilihFile;
     private GeolocationPermissions.Callback izinLokasi;
     private String asal, isiCadangan;
+    private Uri fotoKamera;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -71,15 +74,53 @@ public class MainActivity extends Activity {
             public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> c, FileChooserParams p) {
                 if (pilihFile != null) pilihFile.onReceiveValue(null);
                 pilihFile = c;
-                Intent i = new Intent(Intent.ACTION_GET_CONTENT);
-                i.addCategory(Intent.CATEGORY_OPENABLE);
-                i.setType("*/*");
-                startActivityForResult(i, PILIH);
+                hapusFotoSementara();
+                Intent i;
+                if (p.isCaptureEnabled()) {
+                    ContentValues isi = new ContentValues();
+                    isi.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+                    fotoKamera = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, isi);
+                    i = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+                    i.putExtra(MediaStore.EXTRA_OUTPUT, fotoKamera);
+                    i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                } else {
+                    i = new Intent(Intent.ACTION_GET_CONTENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    boolean gambar = String.join(",", p.getAcceptTypes()).contains("image");
+                    i.setType(gambar ? "image/*" : "*/*");
+                }
+                try {
+                    startActivityForResult(i, PILIH);
+                } catch (Exception e) {
+                    pilihFile.onReceiveValue(null);
+                    pilihFile = null;
+                    pesan("Kamera atau galeri tidak bisa dibuka");
+                }
                 return true;
             }
         });
 
         web.loadUrl("https://" + HOST + "/index.html");
+    }
+
+    @JavascriptInterface
+    public void bukaWa(String nomor, String paket) {
+        runOnUiThread(() -> {
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + nomor));
+            i.setPackage(paket);
+            try {
+                startActivity(i);
+            } catch (Exception e) {
+                pesan("Aplikasi WhatsApp tersebut belum terpasang");
+            }
+        });
+    }
+
+    @JavascriptInterface
+    public void hapusFotoSementara() {
+        if (fotoKamera == null) return;
+        getContentResolver().delete(fotoKamera, null, null);
+        fotoKamera = null;
     }
 
     @JavascriptInterface
@@ -95,6 +136,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int kode, int hasil, Intent d) {
         Uri uri = hasil == RESULT_OK && d != null ? d.getData() : null;
+        if (kode == PILIH && hasil == RESULT_OK && uri == null) uri = fotoKamera;
         if (kode == PILIH && pilihFile != null) {
             pilihFile.onReceiveValue(uri == null ? null : new Uri[]{uri});
             pilihFile = null;

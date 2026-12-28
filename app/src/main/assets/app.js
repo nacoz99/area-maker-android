@@ -17,6 +17,25 @@ const grup = L.layerGroup().addTo(map);
 const pin = {};
 let posisi, titikSaya, edit, titikBaru;
 
+// Foto disimpan di IndexedDB karena localStorage terlalu kecil
+const bukaDb = new Promise((ok, gagal) => {
+  const r = indexedDB.open('areamaker', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('foto');
+  r.onsuccess = () => ok(r.result);
+  r.onerror = () => gagal(r.error);
+});
+async function foto(aksi, ...arg) {
+  const db = await bukaDb;
+  return new Promise((ok, gagal) => {
+    const t = db.transaction('foto', aksi === 'get' ? 'readonly' : 'readwrite');
+    const r = t.objectStore('foto')[aksi](...arg);
+    t.oncomplete = () => ok(r.result);
+    t.onabort = () => gagal(t.error);
+  });
+}
+let fotoBaru, nomorWa;
+function lihat(img, src) { img.hidden = !src; if (src) img.src = src; }
+
 function el(tag, teks, attr = {}) {
   const e = Object.assign(document.createElement(tag), attr);
   if (teks) e.textContent = teks;
@@ -34,17 +53,21 @@ function cocok(b) {
 function kartu(b) {
   const k = el('div', '', { className: 'kartu' });
   k.append(el('strong', b.nama), el('p', [b.hp, b.area, b.catatan].filter(Boolean).join('\n')));
+  const gbr = el('img', '', { className: 'foto', alt: 'Foto rumah', hidden: true });
+  gbr.onclick = () => { $('#fotoBesar').src = gbr.src; $('#dFoto').showModal(); };
+  foto('get', b.id).then(src => lihat(gbr, src));
+  k.append(gbr);
   const aksi = el('div', '', { className: 'aksi' });
   aksi.append(el('a', 'Rute', { target: '_blank', href: `https://www.google.com/maps/dir/?api=1&destination=${b.lat},${b.lng}` }));
   let hp = (b.hp || '').replace(/\D/g, '');
   if (hp) {
     hp = hp.replace(/^0/, '62');
-    aksi.append(el('a', 'WhatsApp', { target: '_blank', href: `https://wa.me/${hp}` }));
+    aksi.append(el('button', 'WhatsApp', { onclick: () => { nomorWa = hp; $('#dWa').showModal(); } }));
   }
   aksi.append(el('button', 'Ubah', { onclick: () => bukaForm(b) }));
   aksi.append(el('button', 'Hapus', { onclick: () => {
     if (!confirm(`Hapus ${b.nama}?`)) return;
-    data = data.filter(x => x !== b); simpan(); gambar();
+    data = data.filter(x => x !== b); foto('delete', b.id); simpan(); gambar();
   }}));
   k.append(aksi);
   return k;
@@ -77,17 +100,39 @@ function bukaForm(b, titik) {
   edit = b; titikBaru = titik;
   const f = $('#form');
   f.reset();
+  fotoBaru = null;
+  lihat($('#pratinjau'), null);
+  if (b) foto('get', b.id).then(src => { if (edit === b && !fotoBaru) lihat($('#pratinjau'), src); });
   if (b) ['nama', 'hp', 'area', 'catatan'].forEach(n => f.elements[n].value = b[n] || '');
   $('#judul').textContent = b ? 'Ubah data buyer' : 'Tandai rumah buyer';
   map.closePopup();
   $('#dForm').showModal();
 }
 $('#form').onsubmit = () => {
-  const isi = Object.fromEntries(new FormData($('#form')));
-  if (edit) Object.assign(edit, isi);
-  else data.push({ id: Date.now().toString(36), lat: titikBaru.lat, lng: titikBaru.lng, ...isi });
+  const isi = Object.fromEntries(new FormData($('#form')).entries());
+  Object.keys(isi).forEach(k => { if (typeof isi[k] !== 'string') delete isi[k]; });
+  const b = edit || { id: Date.now().toString(36), lat: titikBaru.lat, lng: titikBaru.lng };
+  Object.assign(b, isi);
+  if (!edit) data.push(b);
+  if (fotoBaru) foto('put', fotoBaru, b.id).catch(() => alert('Foto gagal disimpan.'));
   simpan(); gambar();
 };
+document.querySelectorAll('.fFoto').forEach(input => input.onchange = async () => {
+  const file = input.files[0];
+  if (!file) return;
+  try {
+    const gbr = await createImageBitmap(file);
+    const skala = Math.min(1, 1280 / Math.max(gbr.width, gbr.height));
+    const c = el('canvas', '', { width: gbr.width * skala, height: gbr.height * skala });
+    c.getContext('2d').drawImage(gbr, 0, 0, c.width, c.height);
+    fotoBaru = c.toDataURL('image/jpeg', 0.75);
+    lihat($('#pratinjau'), fotoBaru);
+  } catch { alert('Foto tidak bisa dibaca.'); }
+  Android.hapusFotoSementara();
+  input.value = '';
+});
+$('#bWa').onclick = () => { Android.bukaWa(nomorWa, 'com.whatsapp'); $('#dWa').close(); };
+$('#bWaBisnis').onclick = () => { Android.bukaWa(nomorWa, 'com.whatsapp.w4b'); $('#dWa').close(); };
 $('#bBatal').onclick = () => $('#dForm').close();
 document.querySelectorAll('[data-tutup]').forEach(b => b.onclick = () => b.closest('dialog').close());
 map.on('contextmenu', e => bukaForm(null, e.latlng));
@@ -116,12 +161,18 @@ $('#bJenis').onclick = () => {
   lapis[jenis].addTo(map);
   $('#dMenu').close();
 };
-$('#bCadang').onclick = () =>
-  Android.simpanCadangan(JSON.stringify(data), `cadangan-areamaker-${new Date().toISOString().slice(0, 10)}.json`);
+$('#bCadang').onclick = async () => {
+  const lengkap = await Promise.all(data.map(async b => ({ ...b, foto: await foto('get', b.id) })));
+  Android.simpanCadangan(JSON.stringify(lengkap), `cadangan-areamaker-${new Date().toISOString().slice(0, 10)}.json`);
+};
 $('#fPulih').onchange = async e => {
   try {
     const masuk = JSON.parse(await e.target.files[0].text())
       .filter(b => b.id && b.nama && Number.isFinite(b.lat) && Number.isFinite(b.lng));
+    for (const b of masuk) {
+      if (b.foto) await foto('put', b.foto, b.id);
+      delete b.foto;
+    }
     const gabung = new Map([...data, ...masuk].map(b => [b.id, b]));
     data = [...gabung.values()]; simpan(); gambar();
     alert(`${masuk.length} rumah dipulihkan.`);
