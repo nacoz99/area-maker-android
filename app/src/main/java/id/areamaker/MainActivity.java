@@ -108,6 +108,7 @@ public class MainActivity extends Activity {
                     i.addCategory(Intent.CATEGORY_OPENABLE);
                     boolean gambar = String.join(",", p.getAcceptTypes()).contains("image");
                     i.setType(gambar ? "image/*" : "*/*");
+                    i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
                 }
                 try {
                     startActivityForResult(i, PILIH);
@@ -226,7 +227,12 @@ public class MainActivity extends Activity {
         Uri uri = hasil == RESULT_OK && d != null ? d.getData() : null;
         if (kode == PILIH && hasil == RESULT_OK && uri == null) uri = fotoKamera;
         if (kode == PILIH && pilihFile != null) {
-            pilihFile.onReceiveValue(uri == null ? null : new Uri[]{uri});
+            Uri[] semua = uri == null ? null : new Uri[]{uri};
+            if (hasil == RESULT_OK && d != null && d.getClipData() != null) {
+                semua = new Uri[d.getClipData().getItemCount()];
+                for (int n = 0; n < semua.length; n++) semua[n] = d.getClipData().getItemAt(n).getUri();
+            }
+            pilihFile.onReceiveValue(semua);
             pilihFile = null;
         } else if (kode == SIMPAN && uri != null && isiCadangan != null) {
             try (OutputStream o = getContentResolver().openOutputStream(uri)) {

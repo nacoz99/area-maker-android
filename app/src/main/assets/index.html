@@ -28,12 +28,12 @@
     <label>Area / kampung<input name="area" list="areas"></label>
     <datalist id="areas"></datalist>
     <label>Patokan rumah<textarea name="catatan" rows="3" placeholder="Pagar hijau, sebelah warung"></textarea></label>
-    <img id="pratinjau" class="foto" alt="Foto rumah" hidden>
+    <div id="pratinjau" class="geser" hidden></div>
     <div class="aksi">
       <label class="tombol">Ambil foto<input class="fFoto" type="file" accept="image/*" capture="environment" hidden></label>
-      <label class="tombol">Dari galeri<input class="fFoto" type="file" accept="image/*" hidden></label>
+      <label class="tombol">Dari galeri<input class="fFoto" type="file" accept="image/*" multiple hidden></label>
     </div>
-    <menu><button type="button" id="bBatal">Batal</button><button class="utama">Simpan</button></menu>
+    <menu><button type="button" id="bBatal">Batal</button><button id="bSimpan" class="utama">Simpan</button></menu>
   </form>
 </dialog>
 
@@ -54,7 +54,8 @@
 </dialog>
 
 <dialog id="dFoto">
-  <img id="fotoBesar" alt="Foto rumah">
+  <div id="fotoBesar" class="geser"></div>
+  <p id="nomorFoto"></p>
   <menu><button data-tutup>Tutup</button></menu>
 </dialog>
 

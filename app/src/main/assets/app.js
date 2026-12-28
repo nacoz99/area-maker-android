@@ -33,8 +33,34 @@ async function foto(aksi, ...arg) {
     t.onabort = () => gagal(t.error);
   });
 }
-let fotoBaru, nomorWa;
-function lihat(img, src) { img.hidden = !src; if (src) img.src = src; }
+let sesi, nomorWa;
+const daftarFoto = v => [].concat(v || []);
+
+function isiGeser(wadah, list, tambahan) {
+  wadah.replaceChildren(...list.map((src, i) => {
+    const s = el('div', '', { className: 'slide' });
+    const img = el('img', '', { className: 'foto', src, alt: `Foto rumah ${i + 1}` });
+    s.append(img);
+    tambahan?.(s, img, i);
+    return s;
+  }));
+  wadah.hidden = !list.length;
+}
+function bukaFoto(list, mulai) {
+  const w = $('#fotoBesar');
+  isiGeser(w, list);
+  const nomor = i => $('#nomorFoto').textContent = `${i + 1} / ${list.length}`;
+  $('#dFoto').showModal();
+  w.scrollLeft = mulai * (w.clientWidth + 8);
+  nomor(mulai);
+  w.onscroll = () => nomor(Math.round(w.scrollLeft / (w.clientWidth + 8)));
+}
+function tampilForm(s) {
+  if (s !== sesi) return;
+  isiGeser($('#pratinjau'), s.foto, (slide, img, i) => slide.append(el('button', 'Hapus foto', {
+    type: 'button', className: 'buang', onclick: () => { s.foto.splice(i, 1); tampilForm(s); }
+  })));
+}
 
 function el(tag, teks, attr = {}) {
   const e = Object.assign(document.createElement(tag), attr);
@@ -53,10 +79,14 @@ function cocok(b) {
 function kartu(b) {
   const k = el('div', '', { className: 'kartu' });
   k.append(el('strong', b.nama), el('p', [b.hp, b.area, b.catatan].filter(Boolean).join('\n')));
-  const gbr = el('img', '', { className: 'foto', alt: 'Foto rumah', hidden: true });
-  gbr.onclick = () => { $('#fotoBesar').src = gbr.src; $('#dFoto').showModal(); };
-  foto('get', b.id).then(src => lihat(gbr, src));
-  k.append(gbr);
+  const geser = el('div', '', { className: 'geser', hidden: true });
+  const jumlah = el('p');
+  foto('get', b.id).then(v => {
+    const list = daftarFoto(v);
+    isiGeser(geser, list, (slide, img, i) => img.onclick = () => bukaFoto(list, i));
+    if (list.length > 1) jumlah.textContent = `${list.length} foto, geser untuk melihat`;
+  });
+  k.append(geser, jumlah);
   const aksi = el('div', '', { className: 'aksi' });
   aksi.append(el('a', 'Rute', { target: '_blank', href: `https://www.google.com/maps/dir/?api=1&destination=${b.lat},${b.lng}` }));
   let hp = (b.hp || '').replace(/\D/g, '');
@@ -100,10 +130,10 @@ function bukaForm(b, titik) {
   edit = b; titikBaru = titik;
   const f = $('#form');
   f.reset();
-  fotoBaru = null;
-  lihat($('#pratinjau'), null);
-  if (b) foto('get', b.id).then(src => { if (edit === b && !fotoBaru) lihat($('#pratinjau'), src); });
-  if (b) ['nama', 'hp', 'area', 'catatan'].forEach(n => f.elements[n].value = b[n] || '');
+  const s = sesi = { foto: [] };
+  tampilForm(s);
+  s.siap = b ? foto('get', b.id).then(v => { s.foto = daftarFoto(v); tampilForm(s); }) : Promise.resolve();
+  $('#bSimpan').disabled = false;
   $('#judul').textContent = b ? 'Ubah data buyer' : 'Tandai rumah buyer';
   map.closePopup();
   $('#dForm').showModal();
@@ -114,22 +144,33 @@ $('#form').onsubmit = () => {
   const b = edit || { id: Date.now().toString(36), lat: titikBaru.lat, lng: titikBaru.lng };
   Object.assign(b, isi);
   if (!edit) data.push(b);
-  if (fotoBaru) foto('put', fotoBaru, b.id).catch(() => alert('Foto gagal disimpan.'));
+  const s = sesi;
+  s.siap.then(() => s.foto.length ? foto('put', s.foto, b.id) : foto('delete', b.id))
+    .catch(() => alert('Foto gagal disimpan.'));
   simpan(); gambar();
 };
 document.querySelectorAll('.fFoto').forEach(input => input.onchange = async () => {
-  const file = input.files[0];
-  if (!file) return;
-  try {
-    const gbr = await createImageBitmap(file);
-    const skala = Math.min(1, 1280 / Math.max(gbr.width, gbr.height));
-    const c = el('canvas', '', { width: gbr.width * skala, height: gbr.height * skala });
-    c.getContext('2d').drawImage(gbr, 0, 0, c.width, c.height);
-    fotoBaru = c.toDataURL('image/jpeg', 0.75);
-    lihat($('#pratinjau'), fotoBaru);
-  } catch { alert('Foto tidak bisa dibaca.'); }
+  const s = sesi;
+  const files = [...input.files];
+  if (!files.length) return;
+  $('#bSimpan').disabled = true;
+  let gagal = 0;
+  await s.siap;
+  for (const file of files) {
+    try {
+      const gbr = await createImageBitmap(file);
+      const skala = Math.min(1, 1280 / Math.max(gbr.width, gbr.height));
+      const c = el('canvas', '', { width: gbr.width * skala, height: gbr.height * skala });
+      c.getContext('2d').drawImage(gbr, 0, 0, c.width, c.height);
+      s.foto.push(c.toDataURL('image/jpeg', 0.75));
+      gbr.close();
+    } catch { gagal++; }
+  }
+  tampilForm(s);
+  if (gagal) alert(`${gagal} foto tidak bisa dibaca.`);
   Android.hapusFotoSementara();
   input.value = '';
+  $('#bSimpan').disabled = false;
 });
 $('#bWa').onclick = () => { Android.bukaWa(nomorWa, 'com.whatsapp'); $('#dWa').close(); };
 $('#bWaBisnis').onclick = () => { Android.bukaWa(nomorWa, 'com.whatsapp.w4b'); $('#dWa').close(); };
