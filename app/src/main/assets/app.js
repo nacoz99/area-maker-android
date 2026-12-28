@@ -275,8 +275,28 @@ map.on('rotate', () => {
   putar();
 });
 $('#bUtara').onclick = () => map.setBearing(0);
+// Mode ikuti: 0 mati, 1 peta mengikuti titik biru, 2 peta juga berputar searah HP
+let mode = 0, disentuh = false;
+function aturMode(m) {
+  mode = m;
+  $('#bIkuti').textContent = ['Ikuti saya', 'Mengikuti', 'Searah HP'][m];
+  $('#bIkuti').className = m ? 'utama' : '';
+  window.Android?.layarNyala?.(m > 0);
+}
+$('#bIkuti').onclick = () => {
+  if (!posisi) { alert('Tunggu GPS mendapat lokasi Anda dulu.'); return; }
+  const m = (mode + 1) % 3;
+  aturMode(m);
+  if (m === 1) map.setView(posisi, Math.max(map.getZoom(), 18));
+  if (m === 2 && sudut !== null) map.setBearing(-sudut);
+  if (m === 0) map.setBearing(0);
+};
+map.on('dragstart popupopen', () => { if (mode) aturMode(0); });
+map.getContainer().addEventListener('touchstart', () => disentuh = true, { passive: true });
+['touchend', 'touchcancel'].forEach(n => document.addEventListener(n, e => disentuh = e.touches.length > 0, { passive: true, capture: true }));
 // Dipanggil Android dengan arah kompas 0-359 derajat
 window.arah = derajat => {
+  if (mode === 2 && !disentuh) map.setBearing(-derajat);
   // putar lewat jalan terpendek supaya panah tidak berputar penuh di sekitar utara
   sudut = sudut === null ? derajat : sudut + ((derajat - sudut) % 360 + 540) % 360 - 180;
   putar();
@@ -306,6 +326,7 @@ window.lokasi = (lat, lng, teliti, laju) => {
     putar();
   }
   titikSaya.setLatLng(posisi);
+  if (mode && !disentuh) map.panTo(posisi, { animate: true, duration: 0.8 });
   lingkaran.setLatLng(posisi).setRadius(teliti);
   $('#akurasi').hidden = false;
   $('#akurasi').textContent = `Akurasi GPS ±${Math.round(teliti)} m`;

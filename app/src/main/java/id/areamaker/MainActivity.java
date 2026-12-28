@@ -263,6 +263,11 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
     }
 
     @JavascriptInterface
+    public void layarNyala(boolean nyala) {
+        runOnUiThread(() -> web.setKeepScreenOn(nyala));
+    }
+
+    @JavascriptInterface
     public void bukaWa(String nomor, String paket) {
         runOnUiThread(() -> {
             Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + nomor));
