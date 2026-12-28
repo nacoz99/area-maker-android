@@ -172,14 +172,25 @@
 <script src="leaflet.js"></script>
 <script src="leaflet-rotate.js"></script>
 <dialog id="dKamera">
+  <div id="kontrolGrid">
+    <label>Jumlah foto
+      <select id="pilihGrid">
+        <option value="2">Grid 2 foto</option>
+        <option value="4">Grid 4 foto</option>
+        <option value="6">Grid 6 foto</option>
+      </select>
+    </label>
+    <span id="statusGrid">Grid 2 foto · 0/2 terisi</span>
+    <button id="bResetGrid" type="button" disabled>Ulangi</button>
+  </div>
   <div id="layarKamera">
     <video id="video" autoplay muted playsinline></video>
     <canvas id="cap"></canvas>
   </div>
   <p id="statusKamera"></p>
   <div id="tombolKamera">
-    <button id="bTutupKamera">Tutup</button>
-    <button id="bJepret" class="utama">Jepret</button>
+    <button id="bTutupKamera" type="button">Tutup</button>
+    <button id="bJepret" class="utama" type="button">Ambil foto</button>
   </div>
 </dialog>
 

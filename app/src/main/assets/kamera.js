@@ -142,6 +142,8 @@ function tutupKamera() {
 window.kameraSiap = async () => {
   if ($('#dKamera').open) return;
   arahFoto = null;
+  fotoGrid = [];
+  perbaruiGrid();
   $('#dKamera').showModal();
   $('#bJepret').disabled = true;
   try {
@@ -162,22 +164,120 @@ window.kameraSiap = async () => {
   }
 };
 
+
+// STAGE 9: Grid foto bukti lokasi 2, 4, atau 6 foto.
+let jumlahGrid = 2;
+let fotoGrid = [];
+
+function perbaruiGrid() {
+  const pilih = document.getElementById('pilihGrid');
+  const status = document.getElementById('statusGrid');
+  const tombol = document.getElementById('bJepret');
+  const reset = document.getElementById('bResetGrid');
+
+  if (!pilih || !status || !tombol || !reset) return;
+
+  jumlahGrid = Number(pilih.value);
+  if (![2, 4, 6].includes(jumlahGrid)) jumlahGrid = 2;
+
+  status.textContent = `Grid ${jumlahGrid} foto · ${fotoGrid.length}/${jumlahGrid} terisi`;
+  reset.disabled = fotoGrid.length === 0;
+  tombol.textContent = fotoGrid.length === jumlahGrid ? 'Grid penuh' : 'Ambil foto';
+  tombol.disabled = fotoGrid.length >= jumlahGrid || !$('#video').videoWidth;
+}
+
+function resetGrid() {
+  if (fotoGrid.length && !confirm('Hapus foto grid yang sudah diambil?')) return;
+  fotoGrid = [];
+  perbaruiGrid();
+}
+
+function simpanGrid() {
+  if (fotoGrid.length !== jumlahGrid || !fotoGrid.length) return;
+
+  const kolom = 2;
+  const baris = jumlahGrid / 2;
+  const selW = fotoGrid[0].width;
+  const selH = fotoGrid[0].height;
+  const jarak = 12;
+
+  const hasil = document.createElement('canvas');
+  hasil.width = selW * kolom + jarak * (kolom + 1);
+  hasil.height = selH * baris + jarak * (baris + 1);
+
+  const g = hasil.getContext('2d', { alpha: false });
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 0, hasil.width, hasil.height);
+
+  fotoGrid.forEach((foto, i) => {
+    const x = jarak + (i % kolom) * (selW + jarak);
+    const y = jarak + Math.floor(i / kolom) * (selH + jarak);
+    g.drawImage(foto, x, y, selW, selH);
+  });
+
+  try {
+    const data = hasil.toDataURL('image/jpeg', 0.92).split(',')[1];
+    const nama = `AreaMaker_Grid${jumlahGrid}_${Date.now()}.jpg`;
+    const ok = window.Android?.simpanFoto?.(data, nama);
+
+    if (ok) {
+      fotoGrid = [];
+      perbaruiGrid();
+      $('#statusKamera').textContent = `Grid ${jumlahGrid} foto berhasil disimpan ke Galeri`;
+    } else {
+      $('#statusKamera').textContent = 'Gagal menyimpan grid. Periksa izin penyimpanan.';
+    }
+  } catch (e) {
+    $('#statusKamera').textContent = `Gagal membuat kolase: ${e.message}`;
+  } finally {
+    hasil.width = 1;
+    hasil.height = 1;
+  }
+}
+
 function jepret() {
   const v = $('#video');
-  if (!v.videoWidth) return;
+  if (!v.videoWidth || fotoGrid.length >= jumlahGrid) return;
+
   if (!posisi && !confirm('GPS belum siap. Ambil foto tanpa lokasi?')) return;
-  const c = el('canvas', '', { width: v.videoWidth, height: v.videoHeight });
+
+  // Batasi lebar tiap panel agar kolase tidak terlalu besar untuk memori HP.
+  const rasio = Math.min(1, 1200 / v.videoWidth);
+  const w = Math.round(v.videoWidth * rasio);
+  const h = Math.round(v.videoHeight * rasio);
+
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+
   const g = c.getContext('2d');
-  g.drawImage(v, 0, 0);
-  gambarCap(g, c.width, c.height);
-  const nama = `AreaMaker_${Date.now()}.jpg`;
-  const ok = window.Android?.simpanFoto?.(c.toDataURL('image/jpeg', 0.92).split(',')[1], nama);
-  $('#bJepret').textContent = ok ? 'Tersimpan di Galeri' : 'Gagal menyimpan';
-  setTimeout(() => $('#bJepret').textContent = 'Jepret', 1500);
+  g.drawImage(v, 0, 0, w, h);
+  gambarCap(g, w, h);
+
+  fotoGrid.push(c);
+  perbaruiGrid();
+
+  if (fotoGrid.length === jumlahGrid) {
+    $('#statusKamera').textContent = 'Menyusun kolase foto...';
+    setTimeout(simpanGrid, 100);
+  } else {
+    $('#statusKamera').textContent = `Foto ${fotoGrid.length} dari ${jumlahGrid} berhasil diambil`;
+  }
 }
 
 $('#bKamera').onclick = () => window.Android?.mintaKamera ? Android.mintaKamera() : window.kameraSiap();
+$('#pilihGrid').onchange = () => {
+  if (fotoGrid.length && !confirm('Ganti mode grid dan hapus foto yang sudah diambil?')) {
+    $('#pilihGrid').value = String(jumlahGrid);
+    return;
+  }
+  fotoGrid = [];
+  jumlahGrid = Number($('#pilihGrid').value);
+  perbaruiGrid();
+};
+$('#bResetGrid').onclick = resetGrid;
 $('#bJepret').onclick = jepret;
+perbaruiGrid();
 $('#bTutupKamera').onclick = tutupKamera;
 $('#dKamera').addEventListener('close', tutupKamera);
 document.addEventListener('visibilitychange', () => { if (document.hidden && aliran) tutupKamera(); });
