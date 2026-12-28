@@ -430,6 +430,7 @@ $('#bJenis').onclick = () => {
   map.removeLayer(lapis[jenis]);
   jenis = jenis === 'satelit' ? 'jalan' : 'satelit';
   lapis[jenis].addTo(map);
+  aturNama();
   $('#dMenu').close();
 };
 // Satelit Google resmi (Map Tiles API), dipakai kalau kunci API sudah diisi
@@ -454,7 +455,9 @@ async function pakaiGoogle(key) {
   lapis.satelit = L.tileLayer(
     `https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=${s.session}&key=${encodeURIComponent(key)}`,
     { maxZoom: 21, maxNativeZoom: 20, attribution: 'Google Maps' });
+  lapis.satelit.punyaNama = true;
   if (dipakai) lapis.satelit.addTo(map);
+  aturNama();
 }
 $('#bGoogle').onclick = async () => {
   const key = prompt('Tempel kunci API Google Maps. Kosongkan untuk kembali ke Esri.', localStorage.getItem(KUNCI_G) || '');
@@ -467,6 +470,23 @@ $('#bGoogle').onclick = async () => {
   } catch (e) { alert(`Peta Google gagal: ${e.message}`); }
 };
 if (localStorage.getItem(KUNCI_G)) pakaiGoogle(localStorage.getItem(KUNCI_G)).catch(e => console.warn(e.message));
+
+// Nama jalan dan tempat di atas satelit Esri (satelit Google sudah punya sendiri)
+const namaPeta = L.layerGroup(['World_Transportation', 'Reference/World_Boundaries_and_Places'].map((n, i) =>
+  L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/${n.includes('/') ? n : 'Reference/' + n}/MapServer/tile/{z}/{y}/{x}`,
+    { maxZoom: 21, maxNativeZoom: 17, zIndex: 2 + i })));
+let tampilNama = localStorage.getItem('areamaker-nama') !== 'tidak';
+function aturNama() {
+  if (tampilNama && jenis === 'satelit' && !lapis.satelit.punyaNama) namaPeta.addTo(map);
+  else namaPeta.remove();
+}
+$('#bNama').onclick = () => {
+  tampilNama = !tampilNama;
+  localStorage.setItem('areamaker-nama', tampilNama ? 'ya' : 'tidak');
+  aturNama();
+  $('#dMenu').close();
+};
+aturNama();
 
 $('#bCadang').onclick = async () => {
   const lengkap = await Promise.all(data.map(async b => ({ ...b, foto: await foto('get', b.id) })));
