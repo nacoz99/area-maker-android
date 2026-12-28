@@ -7,7 +7,7 @@ catch { alert('Data tersimpan tidak bisa dibaca.'); }
 const map = L.map('map', { zoomControl: false }).setView([-0.95, 100.42], 12);
 const lapis = {
   satelit: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-    { maxZoom: 20, maxNativeZoom: 18, attribution: 'Tiles © Esri' }),
+    { maxZoom: 21, maxNativeZoom: 17, detectRetina: true, attribution: 'Tiles © Esri' }),
   jalan: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
     { maxZoom: 20, maxNativeZoom: 19, attribution: '© OpenStreetMap' })
 };
@@ -213,6 +213,42 @@ $('#bJenis').onclick = () => {
   lapis[jenis].addTo(map);
   $('#dMenu').close();
 };
+// Satelit Google resmi (Map Tiles API), dipakai kalau kunci API sudah diisi
+const KUNCI_G = 'areamaker-google';
+async function pakaiGoogle(key) {
+  let s;
+  try { s = JSON.parse(localStorage.getItem(KUNCI_G + '-sesi')); } catch {}
+  if (!s || s.key !== key || s.expiry * 1000 < Date.now() + 86400000) {
+    const r = await fetch(`https://tile.googleapis.com/v1/createSession?key=${encodeURIComponent(key)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mapType: 'satellite', language: 'id-ID', region: 'ID',
+        layerTypes: ['layerRoadmap'], scale: 'scaleFactor2x', highDpi: true })
+    });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error?.message || r.status);
+    s = { key, session: j.session, expiry: Number(j.expiry) };
+    localStorage.setItem(KUNCI_G + '-sesi', JSON.stringify(s));
+  }
+  const dipakai = map.hasLayer(lapis.satelit);
+  if (dipakai) map.removeLayer(lapis.satelit);
+  lapis.satelit = L.tileLayer(
+    `https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=${s.session}&key=${encodeURIComponent(key)}`,
+    { maxZoom: 21, maxNativeZoom: 20, attribution: 'Google Maps' });
+  if (dipakai) lapis.satelit.addTo(map);
+}
+$('#bGoogle').onclick = async () => {
+  const key = prompt('Tempel kunci API Google Maps. Kosongkan untuk kembali ke Esri.', localStorage.getItem(KUNCI_G) || '');
+  if (key === null) return;
+  if (!key.trim()) { localStorage.removeItem(KUNCI_G); location.reload(); return; }
+  try {
+    await pakaiGoogle(key.trim());
+    localStorage.setItem(KUNCI_G, key.trim());
+    alert('Peta Google aktif.');
+  } catch (e) { alert(`Peta Google gagal: ${e.message}`); }
+};
+if (localStorage.getItem(KUNCI_G)) pakaiGoogle(localStorage.getItem(KUNCI_G)).catch(e => console.warn(e.message));
+
 $('#bCadang').onclick = async () => {
   const lengkap = await Promise.all(data.map(async b => ({ ...b, foto: await foto('get', b.id) })));
   Android.simpanCadangan(JSON.stringify(lengkap), `cadangan-areamaker-${new Date().toISOString().slice(0, 10)}.json`);
