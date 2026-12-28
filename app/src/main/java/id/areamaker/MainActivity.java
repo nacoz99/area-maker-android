@@ -7,6 +7,10 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
+import android.hardware.SensorManager;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorEvent;
+import android.hardware.Sensor;
 import java.io.InputStream;
 import android.content.pm.PackageInstaller;
 import android.app.ProgressDialog;
@@ -26,7 +30,8 @@ import android.widget.Toast;
 import java.io.IOException;
 import java.io.OutputStream;
 
-public class MainActivity extends Activity {
+public class MainActivity extends Activity implements SensorEventListener {
+    private long arahTerkirim;
     private static final String HOST = "areamaker.local";
     private static final int PILIH = 1, SIMPAN = 2;
     private WebView web;
@@ -135,6 +140,36 @@ public class MainActivity extends Activity {
         registerReceiver(hasilPasang, new IntentFilter(AKSI_PASANG), Context.RECEIVER_NOT_EXPORTED);
         cekUpdate();
     }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        SensorManager sm = getSystemService(SensorManager.class);
+        Sensor kompas = sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
+        if (kompas != null) sm.registerListener(this, kompas, SensorManager.SENSOR_DELAY_UI);
+    }
+
+    @Override
+    protected void onPause() {
+        getSystemService(SensorManager.class).unregisterListener(this);
+        super.onPause();
+    }
+
+    @Override
+    public void onSensorChanged(SensorEvent e) {
+        long kini = System.currentTimeMillis();
+        if (kini - arahTerkirim < 100) return;
+        arahTerkirim = kini;
+        float[] matriks = new float[9];
+        float[] hasil = new float[3];
+        SensorManager.getRotationMatrixFromVector(matriks, e.values);
+        SensorManager.getOrientation(matriks, hasil);
+        int derajat = (int) (Math.toDegrees(hasil[0]) + 360) % 360;
+        web.evaluateJavascript("window.arah && arah(" + derajat + ")", null);
+    }
+
+    @Override
+    public void onAccuracyChanged(Sensor s, int akurasi) { }
 
     @Override
     protected void onDestroy() {

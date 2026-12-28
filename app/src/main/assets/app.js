@@ -179,6 +179,19 @@ document.querySelectorAll('[data-tutup]').forEach(b => b.onclick = () => b.close
 map.on('contextmenu', e => bukaForm(null, e.latlng));
 
 let ikuti = true, akurasi = Infinity;
+let sudut = null;
+function putar() {
+  const svg = titikSaya?.getElement()?.querySelector('svg');
+  if (!svg) return;
+  svg.querySelector('.panah').style.display = sudut === null ? 'none' : '';
+  svg.style.transform = `rotate(${sudut || 0}deg)`;
+}
+// Dipanggil Android dengan arah kompas 0-359 derajat
+window.arah = derajat => {
+  // putar lewat jalan terpendek supaya panah tidak berputar penuh di sekitar utara
+  sudut = sudut === null ? derajat : sudut + ((derajat - sudut) % 360 + 540) % 360 - 180;
+  putar();
+};
 navigator.geolocation?.watchPosition(p => {
   const baru = L.latLng(p.coords.latitude, p.coords.longitude);
   const teliti = p.coords.accuracy;
@@ -192,7 +205,13 @@ navigator.geolocation?.watchPosition(p => {
   }
   posisi = baru;
   akurasi = teliti;
-  if (!titikSaya) titikSaya = L.circleMarker(posisi, { radius: 8, color: '#fff', fillColor: '#1a73e8', fillOpacity: 1 }).addTo(map);
+  if (!titikSaya) {
+    titikSaya = L.marker(posisi, { interactive: false, keyboard: false, icon: L.divIcon({
+      className: 'saya', iconSize: [56, 56], iconAnchor: [28, 28],
+      html: '<svg viewBox="0 0 56 56"><path class="panah" d="M28 3 39 21Q28 15 17 21Z"/><circle cx="28" cy="28" r="9"/></svg>'
+    }) }).addTo(map);
+    putar();
+  }
   titikSaya.setLatLng(posisi);
   if (ikuti) { map.setView(posisi, 17); ikuti = false; }
 }, e => console.warn(e.message), { enableHighAccuracy: true, maximumAge: 0 });
