@@ -180,12 +180,7 @@ function tampilFokusAntar(){
     map.setView([b.lat,b.lng],18);
     pin[b.id]?.openPopup();
   }}));
-  aksi.append(el('button','Tandai selesai',{className:'utama',onclick:()=>{
-    const peringatan=x.cod>0&&!x.codDiterima?`\n\nPERHATIAN: COD ${rupiah(x.cod)} belum dikonfirmasi diterima. Pastikan pembayaran sudah diterima sebelum menyelesaikan pencatatan.`:'';
-    if(!confirm(`Tandai pengantaran ${b.nama} selesai?${peringatan}`))return;
-    x.selesai=true;
-    simpanAntar();
-  }}));
+  aksi.append(el('button','Bukti & Selesai',{className:'utama',onclick:()=>bukaPOD(x.id)}));
   isi.push(aksi);
   w.replaceChildren(...isi);
 }
@@ -273,6 +268,148 @@ function tampilPilihan() {
   }));
   if (q && !hasil.length) $('#pilihan').append(el('li', 'Tidak ada. Tandai rumahnya dulu.'));
 }
+
+// AREA_MAKER_STAGE_3_POD
+const KUNCI_POD = 'areamaker-pod';
+let riwayatPOD = [];
+try { riwayatPOD = JSON.parse(localStorage.getItem(KUNCI_POD)) || []; } catch {}
+let targetPOD = null;
+
+function simpanRiwayatPOD() {
+  localStorage.setItem(KUNCI_POD, JSON.stringify(riwayatPOD));
+}
+
+function bukaPOD(id) {
+  const x = antar.find(a => a.id === id);
+  const b = buyer(id);
+  if (!x || !b) return;
+  if (x.cod > 0 && !x.codDiterima) {
+    alert('COD ' + rupiah(x.cod) + ' belum dikonfirmasi diterima. Konfirmasikan COD terlebih dahulu.');
+    return;
+  }
+  targetPOD = id;
+  $('#formPOD').reset();
+  $('#previewPOD').hidden = true;
+  $('#previewPOD').removeAttribute('src');
+  $('#tujuanPOD').textContent = b.nama + ' — ' + (b.alamat || b.area || 'Alamat tidak diisi');
+  $('#dPOD').showModal();
+}
+
+$('#fotoPOD').onchange = async () => {
+  const file = $('#fotoPOD').files[0];
+  if (!file) return;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const skala = Math.min(1, 1280 / Math.max(bitmap.width, bitmap.height));
+    const canvas = el('canvas', '', {
+      width: Math.round(bitmap.width * skala),
+      height: Math.round(bitmap.height * skala)
+    });
+    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const hasil = canvas.toDataURL('image/jpeg', 0.78);
+    $('#previewPOD').src = hasil;
+    $('#previewPOD').hidden = false;
+  } catch {
+    alert('Foto tidak bisa dibaca. Coba pilih foto lain.');
+    $('#fotoPOD').value = '';
+  }
+};
+
+$('#formPOD').onsubmit = async e => {
+  e.preventDefault();
+  const id = targetPOD;
+  const x = antar.find(a => a.id === id);
+  const b = buyer(id);
+  const nama = $('#namaPenerima').value.trim();
+  const catatan = $('#catatanPOD').value.trim();
+  const fotoFile = $('#fotoPOD').files[0];
+
+  if (!x || !b) return alert('Data penerima tidak ditemukan.');
+  if (!nama) return alert('Nama penerima wajib diisi.');
+  if (!fotoFile) return alert('Foto bukti pengantaran wajib dipilih.');
+  if (x.cod > 0 && !x.codDiterima) {
+    $('#dPOD').close();
+    alert('COD belum dikonfirmasi diterima. Pengantaran belum bisa diselesaikan.');
+    return;
+  }
+
+  const tombol = $('#simpanPOD');
+  tombol.disabled = true;
+  tombol.textContent = 'Menyimpan...';
+  try {
+    const bitmap = await createImageBitmap(fotoFile);
+    const skala = Math.min(1, 1280 / Math.max(bitmap.width, bitmap.height));
+    const canvas = el('canvas', '', {
+      width: Math.round(bitmap.width * skala),
+      height: Math.round(bitmap.height * skala)
+    });
+    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+
+    const fotoData = canvas.toDataURL('image/jpeg', 0.78);
+    const waktu = new Date().toISOString();
+    const podId = 'pod-' + id + '-' + Date.now();
+    await foto('put', fotoData, podId);
+
+    riwayatPOD.unshift({
+      podId, buyerId: id, namaBuyer: b.nama,
+      namaPenerima: nama, catatan,
+      waktu, resi: [...(x.resi || [])],
+      cod: Number(x.cod) || 0
+    });
+    simpanRiwayatPOD();
+    x.selesai = true;
+    simpanAntar();
+    $('#dPOD').close();
+    alert('Bukti pengantaran tersimpan. Pengantaran ditandai selesai.');
+  } catch (err) {
+    alert('Gagal menyimpan bukti pengantaran: ' + (err.message || err));
+  } finally {
+    tombol.disabled = false;
+    tombol.textContent = 'Simpan bukti & selesai';
+  }
+};
+
+async function tampilRiwayatPOD() {
+  const wadah = $('#daftarRiwayatPOD');
+  wadah.replaceChildren();
+  if (!riwayatPOD.length) {
+    wadah.append(el('p', 'Belum ada bukti pengantaran tersimpan.'));
+  }
+  for (const item of riwayatPOD) {
+    const kartu = el('li');
+    const waktu = new Date(item.waktu);
+    kartu.append(
+      el('strong', item.namaBuyer),
+      el('p', 'Diterima oleh: ' + item.namaPenerima),
+      el('p', waktu.toLocaleString('id-ID')),
+      el('p', item.resi?.length ? 'Resi: ' + item.resi.join(', ') : 'Tidak ada nomor resi'),
+      el('p', item.catatan || 'Tanpa catatan')
+    );
+    if (item.cod > 0) kartu.append(el('p', 'COD: ' + rupiah(item.cod) + ' — diterima'));
+    try {
+      const gambar = await foto('get', item.podId);
+      if (gambar) {
+        const img = el('img', '', { className: 'fotoRiwayat', src: gambar, alt: 'Bukti pengantaran ' + item.namaBuyer });
+        img.onclick = () => {
+          $('#fotoBesar').replaceChildren(el('img', '', { src: gambar, alt: 'Foto bukti pengantaran' }));
+          $('#nomorFoto').textContent = 'Bukti pengantaran';
+          $('#dFoto').showModal();
+        };
+        kartu.append(img);
+      }
+    } catch {}
+    wadah.append(kartu);
+  }
+  $('#dRiwayatPOD').showModal();
+}
+
+$('#bRiwayatPOD').onclick = () => {
+  $('#dMenu').close();
+  tampilRiwayatPOD();
+};
+
 function tampilAntar() {
   antar = antar.filter(x => buyer(x.id));
   tampilPilihan();
@@ -287,7 +424,10 @@ function tampilAntar() {
     const aksi = el('div', '', { className: 'aksi' });
     aksi.append(
       el('a', 'Rute', { target: '_blank', href: `https://www.google.com/maps/dir/?api=1&destination=${b.lat},${b.lng}` }),
-      el('button', x.selesai ? 'Batalkan selesai' : 'Selesai', { onclick: () => { x.selesai = !x.selesai; simpanAntar(); } }));
+      el('button', x.selesai ? 'Batalkan selesai' : 'Bukti & Selesai', { onclick: () => {
+        if (x.selesai) { x.selesai = false; simpanAntar(); }
+        else bukaPOD(x.id);
+      } }));
     aksi.append(el('button',x.cod?'COD '+rupiah(x.cod):'Atur COD',{onclick:()=>{
       const nilai=prompt('Masukkan nominal COD untuk penerima ini (rupiah). Isi 0 jika non-COD.',String(Number(x.cod)||0));
       if(nilai===null)return;

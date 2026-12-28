@@ -92,6 +92,34 @@
   <menu><button id="bKosong">Kosongkan</button><button data-tutup>Tutup</button></menu>
 </dialog>
 
+
+<dialog id="dPOD">
+  <h2>Bukti pengantaran</h2>
+  <p id="tujuanPOD"></p>
+  <form id="formPOD">
+    <label>Nama penerima
+      <input id="namaPenerima" required placeholder="Nama orang yang menerima paket">
+    </label>
+    <label>Foto bukti pengantaran
+      <input id="fotoPOD" type="file" accept="image/*" capture="environment" required>
+    </label>
+    <img id="previewPOD" class="previewPOD" hidden alt="Pratinjau foto bukti">
+    <label>Catatan (opsional)
+      <textarea id="catatanPOD" rows="2" placeholder="Contoh: diterima keluarga / dititipkan satpam"></textarea>
+    </label>
+    <menu>
+      <button type="button" onclick="document.getElementById('dPOD').close()">Batal</button>
+      <button id="simpanPOD" class="utama" type="submit">Simpan bukti & selesai</button>
+    </menu>
+  </form>
+</dialog>
+
+<dialog id="dRiwayatPOD">
+  <h2>Riwayat bukti pengantaran</h2>
+  <ul id="daftarRiwayatPOD"></ul>
+  <menu><button data-tutup>Tutup</button></menu>
+</dialog>
+
 <dialog id="dCari">
   <h2>Hasil pencarian</h2>
   <ul id="hasilCari"></ul>
@@ -105,6 +133,7 @@
   <button id="bNama">Tampilkan / sembunyikan nama jalan</button>
   <button id="bGoogle">Atur peta satelit Google</button>
   <button id="bCadang">Simpan cadangan</button>
+  <button id="bRiwayatPOD">Riwayat pengantaran</button>
   <label class="tombol">Pulihkan cadangan<input id="fPulih" type="file" accept=".json,application/json" hidden></label>
   <menu><button data-tutup>Tutup</button></menu>
 </dialog>

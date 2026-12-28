@@ -103,3 +103,10 @@ nav button::before{content:"";width:24px;height:24px;flex:none;background:curren
 #fokusAntar .fokusActions a,#fokusAntar .fokusActions button{display:flex;align-items:center;justify-content:center;min-height:42px;padding:9px;border:1px solid var(--garis);border-radius:8px;background:#fff;color:var(--tinta);font-size:13px;font-weight:700;text-decoration:none;text-align:center}
 #fokusAntar .fokusActions .utama{background:var(--merah);border-color:var(--merah);color:#fff}
 #fokusAntar .fokusKosong{font-size:14px;margin:6px 0 0}
+
+/* Stage 3 - Bukti pengantaran */
+#dPOD,#dRiwayatPOD{width:min(94vw,460px)}
+.previewPOD{display:block;width:100%;max-height:240px;object-fit:contain;border-radius:8px;margin:8px 0}
+.fotoRiwayat{display:block;width:100%;max-height:220px;object-fit:contain;border-radius:8px;margin:8px 0}
+#daftarRiwayatPOD li{padding:12px 0;border-bottom:1px solid var(--garis)}
+#daftarRiwayatPOD p{margin:4px 0;font-size:14px;overflow-wrap:anywhere}
