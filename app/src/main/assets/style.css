@@ -41,3 +41,5 @@ li button{width:100%;text-align:left;border:0;padding:4px 0}
 .saya svg{width:56px;height:56px;transition:transform .15s linear;fill:#1a73e8;stroke:#fff;stroke-width:3;stroke-linejoin:round}
 #akurasi{position:fixed;z-index:1000;left:10px;bottom:calc(28px + env(safe-area-inset-bottom));background:var(--kertas);padding:8px 10px;border-radius:8px;font-size:14px}
 #akurasi[hidden]{display:none}
+#cariAntar{width:100%}
+#urutan li p{margin:2px 0 6px}

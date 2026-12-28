@@ -102,6 +102,88 @@ function kartu(b) {
   k.append(aksi);
   return k;
 }
+// Daftar antaran: [{id, selesai}] sesuai urutan jalan
+const KUNCI_ANTAR = 'areamaker-antar';
+let antar = [];
+try { antar = JSON.parse(localStorage.getItem(KUNCI_ANTAR)) || []; } catch {}
+const buyer = id => data.find(b => b.id === id);
+const titik = id => L.latLng(buyer(id).lat, buyer(id).lng);
+function labelPin(b) {
+  const i = antar.filter(x => !x.selesai).findIndex(x => x.id === b.id);
+  return i < 0 ? b.nama : `${i + 1}. ${b.nama}`;
+}
+function simpanAntar() {
+  localStorage.setItem(KUNCI_ANTAR, JSON.stringify(antar));
+  gambar(); tampilAntar();
+}
+// Tetangga terdekat, lalu 2-opt untuk membuang jalur bolak-balik
+function susun(mulai, ids) {
+  const sisa = [...ids], rute = [];
+  let kini = mulai;
+  while (sisa.length) {
+    let n = 0;
+    sisa.forEach((id, i) => { if (map.distance(kini, titik(id)) < map.distance(kini, titik(sisa[n]))) n = i; });
+    kini = titik(sisa[n]);
+    rute.push(...sisa.splice(n, 1));
+  }
+  const panjang = r => r.reduce((t, id, i) => t + map.distance(i ? titik(r[i - 1]) : mulai, titik(id)), 0);
+  let terbaik = panjang(rute), lagi = true;
+  while (lagi) {
+    lagi = false;
+    for (let i = 0; i < rute.length - 1; i++) for (let j = i + 1; j < rute.length; j++) {
+      const coba = [...rute.slice(0, i), ...rute.slice(i, j + 1).reverse(), ...rute.slice(j + 1)];
+      const p = panjang(coba);
+      if (p < terbaik - 1) { rute.splice(0, rute.length, ...coba); terbaik = p; lagi = true; }
+    }
+  }
+  return rute;
+}
+function urutkan(terjauhDulu) {
+  if (!posisi) { alert('Tunggu GPS mendapat lokasi Anda dulu.'); return; }
+  const rute = susun(posisi, antar.filter(x => !x.selesai).map(x => x.id));
+  // Terjauh dulu = rute yang sama dibalik, sehingga antar sambil jalan pulang
+  if (terjauhDulu) rute.reverse();
+  antar = [...rute.map(id => ({ id })), ...antar.filter(x => x.selesai)];
+  simpanAntar();
+}
+function tampilPilihan() {
+  const q = $('#cariAntar').value.trim().toLowerCase();
+  const hasil = q ? data.filter(b => !antar.some(x => x.id === b.id) &&
+    [b.nama, b.hp, b.area].join(' ').toLowerCase().includes(q)).slice(0, 5) : [];
+  $('#pilihan').replaceChildren(...hasil.map(b => {
+    const li = el('li');
+    li.append(el('button', `+ ${b.nama} (${b.area || b.hp || 'tanpa area'})`, { onclick: () => {
+      antar.push({ id: b.id }); $('#cariAntar').value = ''; simpanAntar();
+    }}));
+    return li;
+  }));
+  if (q && !hasil.length) $('#pilihan').append(el('li', 'Tidak ada. Tandai rumahnya dulu.'));
+}
+function tampilAntar() {
+  antar = antar.filter(x => buyer(x.id));
+  tampilPilihan();
+  let n = 0, dari = posisi;
+  $('#urutan').replaceChildren(...antar.map(x => {
+    const b = buyer(x.id), li = el('li');
+    let info = b.area || '';
+    if (!x.selesai && dari) info += ` ${(map.distance(dari, titik(x.id)) / 1000).toFixed(1)} km dari titik sebelumnya`;
+    if (!x.selesai) dari = titik(x.id);
+    li.append(el('strong', x.selesai ? `Selesai: ${b.nama}` : `${++n}. ${b.nama}`), el('p', info));
+    const aksi = el('div', '', { className: 'aksi' });
+    aksi.append(
+      el('a', 'Rute', { target: '_blank', href: `https://www.google.com/maps/dir/?api=1&destination=${b.lat},${b.lng}` }),
+      el('button', x.selesai ? 'Batalkan selesai' : 'Selesai', { onclick: () => { x.selesai = !x.selesai; simpanAntar(); } }));
+    li.append(aksi);
+    return li;
+  }));
+  if (!antar.length) $('#urutan').append(el('li', 'Cari buyer di atas untuk menambah paket.'));
+}
+$('#bAntar').onclick = () => { $('#cariAntar').value = ''; tampilAntar(); $('#dAntar').showModal(); };
+$('#cariAntar').oninput = tampilPilihan;
+$('#bDekat').onclick = () => urutkan(false);
+$('#bJauh').onclick = () => urutkan(true);
+$('#bKosong').onclick = () => { if (confirm('Kosongkan daftar antaran?')) { antar = []; simpanAntar(); } };
+
 function gambar() {
   const areas = [...new Set(data.map(b => b.area).filter(Boolean))].sort();
   const dipilih = $('#pilihArea').value;
@@ -112,7 +194,7 @@ function gambar() {
   const hasil = data.filter(cocok);
   hasil.forEach(b => {
     pin[b.id] = L.circleMarker([b.lat, b.lng], { radius: 10, color: '#fff', weight: 3, fillColor: '#c8102e', fillOpacity: 1 })
-      .bindTooltip(el('span', b.nama), { permanent: true, direction: 'right' })
+      .bindTooltip(el('span', labelPin(b)), { permanent: true, direction: 'right' })
       .bindPopup(() => kartu(b)).addTo(grup);
   });
   $('#daftar').replaceChildren(...hasil.map(b => {

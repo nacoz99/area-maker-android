@@ -12,6 +12,7 @@
 <div id="map"></div>
 <header>
   <input id="cari" type="search" placeholder="Cari nama, HP, alamat" aria-label="Cari buyer">
+  <button id="bAntar" class="utama">Antar</button>
   <button id="bDaftar">Daftar</button>
   <button id="bMenu">Menu</button>
 </header>
@@ -58,6 +59,18 @@
   <div id="fotoBesar" class="geser"></div>
   <p id="nomorFoto"></p>
   <menu><button data-tutup>Tutup</button></menu>
+</dialog>
+
+<dialog id="dAntar">
+  <h2>Antar hari ini</h2>
+  <input id="cariAntar" type="search" placeholder="Cari nama atau HP buyer di resi" aria-label="Tambah buyer">
+  <ul id="pilihan"></ul>
+  <div class="aksi">
+    <button id="bDekat" class="utama">Terdekat dulu</button>
+    <button id="bJauh">Terjauh dulu</button>
+  </div>
+  <ul id="urutan"></ul>
+  <menu><button id="bKosong">Kosongkan</button><button data-tutup>Tutup</button></menu>
 </dialog>
 
 <dialog id="dMenu">
