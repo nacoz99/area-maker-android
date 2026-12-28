@@ -141,7 +141,7 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
         super.onResume();
         SensorManager sm = getSystemService(SensorManager.class);
         Sensor kompas = sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
-        if (kompas != null) sm.registerListener(this, kompas, SensorManager.SENSOR_DELAY_UI);
+        if (kompas != null) sm.registerListener(this, kompas, SensorManager.SENSOR_DELAY_GAME);
         mulaiGps();
     }
 
@@ -155,7 +155,7 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
     @Override
     public void onSensorChanged(SensorEvent e) {
         long kini = System.currentTimeMillis();
-        if (kini - arahTerkirim < 100) return;
+        if (kini - arahTerkirim < 50) return;
         arahTerkirim = kini;
         float[] matriks = new float[9];
         float[] hasil = new float[3];

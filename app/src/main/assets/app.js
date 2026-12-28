@@ -267,7 +267,7 @@ function putar() {
   const svg = titikSaya?.getElement()?.querySelector('svg');
   if (!svg) return;
   svg.querySelector('.panah').style.display = sudut === null ? 'none' : '';
-  svg.style.transform = `rotate(${(sudut || 0) + map.getBearing()}deg)`;
+  svg.style.transform = `rotate(${(sudutTampil ?? sudut ?? 0) + map.getBearing()}deg)`;
 }
 map.on('rotate', () => {
   const b = ((map.getBearing() % 360) + 360) % 360;
@@ -294,9 +294,38 @@ $('#bIkuti').onclick = () => {
 map.on('dragstart popupopen', () => { if (mode) aturMode(0); });
 map.getContainer().addEventListener('touchstart', () => disentuh = true, { passive: true });
 ['touchend', 'touchcancel'].forEach(n => document.addEventListener(n, e => disentuh = e.touches.length > 0, { passive: true, capture: true }));
+// Gerak halus: tiap frame titik, panah, dan peta mendekati target sedikit demi sedikit
+let tampil, sudutTampil = null, waktuFrame = performance.now();
+const selisih = (dari, ke) => ((ke - dari) % 360 + 540) % 360 - 180;
+function animasi(kini) {
+  requestAnimationFrame(animasi);
+  const dt = Math.min(0.1, Math.max(0, (kini - waktuFrame) / 1000));
+  waktuFrame = kini;
+  if (sudut !== null) {
+    if (sudutTampil === null) sudutTampil = sudut;
+    const d = sudut - sudutTampil;
+    if (Math.abs(d) > 0.3) { sudutTampil += d * (1 - Math.exp(-dt / 0.2)); putar(); }
+    if (mode === 2 && !disentuh) {
+      const b = selisih(map.getBearing(), -sudutTampil);
+      if (Math.abs(b) > 0.3) map.setBearing(map.getBearing() + b);
+    }
+  }
+  if (!posisi || !titikSaya) return;
+  if (!tampil || map.distance(tampil, posisi) > 100) tampil = posisi;
+  const k = 1 - Math.exp(-dt / 0.6);
+  tampil = L.latLng(tampil.lat + (posisi.lat - tampil.lat) * k, tampil.lng + (posisi.lng - tampil.lng) * k);
+  if (map.distance(titikSaya.getLatLng(), tampil) > 0.05) {
+    titikSaya.setLatLng(tampil);
+    lingkaran.setLatLng(tampil);
+  }
+  if (mode && !disentuh && !map._animatingZoom &&
+      map.latLngToContainerPoint(tampil).distanceTo(map.getSize().divideBy(2)) > 1.5) {
+    map.panTo(tampil, { animate: false });
+  }
+}
+requestAnimationFrame(animasi);
 // Dipanggil Android dengan arah kompas 0-359 derajat
 window.arah = derajat => {
-  if (mode === 2 && !disentuh) map.setBearing(-derajat);
   // putar lewat jalan terpendek supaya panah tidak berputar penuh di sekitar utara
   sudut = sudut === null ? derajat : sudut + ((derajat - sudut) % 360 + 540) % 360 - 180;
   putar();
@@ -325,9 +354,7 @@ window.lokasi = (lat, lng, teliti, laju) => {
     }) }).addTo(map);
     putar();
   }
-  titikSaya.setLatLng(posisi);
-  if (mode && !disentuh) map.panTo(posisi, { animate: true, duration: 0.8 });
-  lingkaran.setLatLng(posisi).setRadius(teliti);
+  lingkaran.setRadius(teliti);
   $('#akurasi').hidden = false;
   $('#akurasi').textContent = `Akurasi GPS ±${Math.round(teliti)} m`;
   if (ikuti) { map.setView(posisi, 18); ikuti = false; }
