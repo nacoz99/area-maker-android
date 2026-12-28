@@ -92,7 +92,7 @@ function kartu(b) {
   let hp = (b.hp || '').replace(/\D/g, '');
   if (hp) {
     hp = hp.replace(/^0/, '62');
-    aksi.append(el('button', 'WhatsApp', { onclick: () => { nomorWa = hp; $('#dWa').showModal(); } }));
+    aksi.append(el('button', 'Asisten WA', { onclick: () => bukaAsistenWA(b.id) }));
   }
   aksi.append(el('button', 'Ubah', { onclick: () => bukaForm(b) }));
   aksi.append(el('button', 'Hapus', { onclick: () => {
@@ -268,6 +268,73 @@ function tampilPilihan() {
   }));
   if (q && !hasil.length) $('#pilihan').append(el('li', 'Tidak ada. Tandai rumahnya dulu.'));
 }
+
+
+// AREA_MAKER_STAGE_4_WHATSAPP
+let targetWA = null;
+
+function susunPesanWA() {
+  const b = buyer(targetWA);
+  if (!b) return;
+
+  const x = antar.find(a => a.id === targetWA);
+  const jumlah = x?.resi?.length || 0;
+  const cod = Number(x?.cod) || 0;
+  const jenis = $('#templateWA').value;
+
+  const pesan = {
+    menuju: `Halo ${b.nama}, saya kurir J&T Express. Paket Anda sedang saya antar ke alamat ${b.alamat || b.area || 'yang tertera pada resi'}. Mohon bersiap menerima paket. Terima kasih.`,
+    lokasi: `Halo ${b.nama}, saya kurir J&T Express. Mohon bantu kirim patokan lokasi atau share location agar saya lebih mudah menemukan alamat pengantaran paket Anda. Terima kasih.`,
+    cod: `Halo ${b.nama}, saya kurir J&T Express. Paket Anda merupakan paket COD dengan nominal ${rupiah(cod)}. Mohon siapkan pembayaran saat paket diterima. Terima kasih.`,
+    selesai: `Halo ${b.nama}, paket J&T Express Anda sudah tercatat diterima oleh ${riwayatPOD.find(p => p.buyerId === targetWA)?.namaPenerima || 'penerima'}. Terima kasih telah menggunakan layanan J&T Express.`
+  };
+
+  $('#pesanWA').value = pesan[jenis] || pesan.menuju;
+  $('#infoWA').textContent = `${b.nama} · ${jumlah} paket${cod ? ' · COD ' + rupiah(cod) : ' · Non-COD'}`;
+}
+
+function bukaAsistenWA(id) {
+  const b = buyer(id);
+  if (!b) return;
+  const hp = (b.hp || '').replace(/\D/g, '').replace(/^0/, '62');
+  if (!hp) return alert('Nomor HP penerima belum diisi.');
+
+  targetWA = id;
+  nomorWa = hp;
+  $('#templateWA').value = 'menuju';
+  susunPesanWA();
+  $('#dAsistenWA').showModal();
+}
+
+$('#templateWA').onchange = susunPesanWA;
+
+$('#salinPesanWA').onclick = async () => {
+  const pesan = $('#pesanWA').value;
+  try {
+    await navigator.clipboard.writeText(pesan);
+  } catch {
+    const area = $('#pesanWA');
+    area.focus();
+    area.select();
+    if (!document.execCommand('copy')) {
+      alert('Gagal menyalin. Silakan salin teks secara manual.');
+      return;
+    }
+  }
+  alert('Pesan berhasil disalin. Buka WhatsApp dan tempel pesan.');
+};
+
+$('#kirimWA').onclick = () => {
+  if (!nomorWa) return;
+  $('#dAsistenWA').close();
+  Android.bukaWa(nomorWa, 'com.whatsapp');
+};
+
+$('#kirimWABisnis').onclick = () => {
+  if (!nomorWa) return;
+  $('#dAsistenWA').close();
+  Android.bukaWa(nomorWa, 'com.whatsapp.w4b');
+};
 
 // AREA_MAKER_STAGE_3_POD
 const KUNCI_POD = 'areamaker-pod';

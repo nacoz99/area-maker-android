@@ -110,3 +110,11 @@ nav button::before{content:"";width:24px;height:24px;flex:none;background:curren
 .fotoRiwayat{display:block;width:100%;max-height:220px;object-fit:contain;border-radius:8px;margin:8px 0}
 #daftarRiwayatPOD li{padding:12px 0;border-bottom:1px solid var(--garis)}
 #daftarRiwayatPOD p{margin:4px 0;font-size:14px;overflow-wrap:anywhere}
+
+
+/* Stage 4 - Asisten WhatsApp */
+#dAsistenWA{width:min(94vw,460px)}
+#dAsistenWA #infoWA{font-size:13px;color:#687078}
+#dAsistenWA textarea{width:100%;min-height:130px;resize:vertical}
+#dAsistenWA .aksi{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#dAsistenWA #salinPesanWA{grid-column:1/-1}
