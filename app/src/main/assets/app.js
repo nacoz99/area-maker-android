@@ -145,20 +145,36 @@ function tampilRingkasan(){
 }
 $('#bRingkasan').onclick=()=>{tampilRingkasan();$('#dRingkasan').showModal()};
 
+// AREA_MAKER_STAGE_7_DASHBOARD
 function tampilFokusAntar(){
   const w=$('#fokusAntar');
   if(!w)return;
   const selesai=antar.filter(x=>x.selesai).length;
   const aktif=antar.filter(x=>!x.selesai);
   const total=antar.length;
-  const persen=total?Math.round(selesai/total*100):0;
+  const ringkas=hitungRingkasan();
+  const persen=ringkas.paket?Math.round(ringkas.terkirim/ringkas.paket*100):0;
+  const persenPenerima=total?Math.round(selesai/total*100):0;
   const isi=[
     el('div','PROGRES PENGANTARAN',{className:'fokusLabel'}),
-    el('div',`${selesai} dari ${total} penerima selesai`,{className:'progressText'})
+    el('div',`${ringkas.terkirim} dari ${ringkas.paket} paket terkirim`,{className:'progressText'})
   ];
   const track=el('div','',{className:'progressTrack'});
   const fill=el('div','',{className:'progressFill'}); fill.style.width=persen+'%'; track.append(fill);
   isi.push(track);
+  const statistik=el('div','',{className:'dashboardMini'});
+  [
+    ['Belum terkirim',ringkas.belum],
+    ['Penerima selesai',`${selesai}/${total}`],
+    ['COD diterima',rupiah(ringkas.codDiterima)],
+    ['COD tersisa',rupiah(ringkas.codBelum)]
+  ].forEach(([judul,nilai])=>{
+    const kartu=el('div','',{className:'dashboardMiniItem'});
+    kartu.append(el('strong',String(nilai)),el('small',judul));
+    statistik.append(kartu);
+  });
+  isi.push(statistik);
+  isi.push(el('p',`Progres paket ${persen}% · Progres penerima ${persenPenerima}%`,{className:'dashboardSub'}));
   if(!aktif.length){
     isi.push(el('strong',total?'Semua penerima selesai':'Belum ada daftar antaran',{className:'fokusNama'}));
     isi.push(el('p',total?'Mantap. Semua tujuan pada daftar ini sudah ditandai selesai.':'Pindai resi atau tambahkan penerima untuk memulai.',{className:'fokusKosong'}));
