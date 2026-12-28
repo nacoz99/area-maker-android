@@ -4,7 +4,7 @@ let data = [];
 try { data = JSON.parse(localStorage.getItem(KUNCI)) || []; }
 catch { alert('Data tersimpan tidak bisa dibaca.'); }
 
-const map = L.map('map', { zoomControl: false }).setView([-0.95, 100.42], 12);
+const map = L.map('map', { zoomControl: false, rotate: true, touchRotate: true, rotateControl: false }).setView([-0.95, 100.42], 12);
 const lapis = {
   satelit: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
     { maxZoom: 21, maxNativeZoom: 17, detectRetina: true, attribution: 'Tiles © Esri' }),
@@ -267,8 +267,14 @@ function putar() {
   const svg = titikSaya?.getElement()?.querySelector('svg');
   if (!svg) return;
   svg.querySelector('.panah').style.display = sudut === null ? 'none' : '';
-  svg.style.transform = `rotate(${sudut || 0}deg)`;
+  svg.style.transform = `rotate(${(sudut || 0) + map.getBearing()}deg)`;
 }
+map.on('rotate', () => {
+  const b = ((map.getBearing() % 360) + 360) % 360;
+  $('#bUtara').hidden = b < 1 || b > 359;
+  putar();
+});
+$('#bUtara').onclick = () => map.setBearing(0);
 // Dipanggil Android dengan arah kompas 0-359 derajat
 window.arah = derajat => {
   // putar lewat jalan terpendek supaya panah tidak berputar penuh di sekitar utara
