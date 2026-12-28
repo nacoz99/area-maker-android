@@ -178,7 +178,7 @@ $('#bBatal').onclick = () => $('#dForm').close();
 document.querySelectorAll('[data-tutup]').forEach(b => b.onclick = () => b.closest('dialog').close());
 map.on('contextmenu', e => bukaForm(null, e.latlng));
 
-let ikuti = true, akurasi = Infinity;
+let ikuti = true;
 let sudut = null;
 function putar() {
   const svg = titikSaya?.getElement()?.querySelector('svg');
@@ -192,20 +192,24 @@ window.arah = derajat => {
   sudut = sudut === null ? derajat : sudut + ((derajat - sudut) % 360 + 540) % 360 - 180;
   putar();
 };
-navigator.geolocation?.watchPosition(p => {
-  const baru = L.latLng(p.coords.latitude, p.coords.longitude);
-  const teliti = p.coords.accuracy;
-  if (posisi) {
-    // Abaikan goyangan GPS saat diam: titik hanya pindah kalau jaraknya berarti
-    const jauh = map.distance(posisi, baru);
-    const jalan = p.coords.speed > 1;
-    const lebihTeliti = teliti < akurasi * 0.6;
-    if (!lebihTeliti && teliti > 50 && jauh < teliti) return;
-    if (!lebihTeliti && !jalan && jauh < Math.max(12, teliti)) return;
+let ragam, waktuFix, lingkaran;
+// Dipanggil Android setiap ada data GPS
+window.lokasi = (lat, lng, teliti, laju) => {
+  const baru = L.latLng(lat, lng);
+  const kini = Date.now();
+  if (!posisi || map.distance(posisi, baru) > 100 || kini - waktuFix > 30000) {
+    posisi = baru;
+    ragam = teliti * teliti;
+  } else {
+    // Rata-rata berbobot: data yang kurang teliti pengaruhnya kecil, apalagi saat diam
+    ragam += (kini - waktuFix) / 1000 * (laju > 1 ? laju * laju * 4 : 0.3);
+    const bobot = ragam / (ragam + teliti * teliti);
+    posisi = L.latLng(posisi.lat + bobot * (lat - posisi.lat), posisi.lng + bobot * (lng - posisi.lng));
+    ragam *= 1 - bobot;
   }
-  posisi = baru;
-  akurasi = teliti;
+  waktuFix = kini;
   if (!titikSaya) {
+    lingkaran = L.circle(posisi, { radius: teliti, interactive: false, weight: 1, color: '#1a73e8', fillOpacity: 0.12 }).addTo(map);
     titikSaya = L.marker(posisi, { interactive: false, keyboard: false, icon: L.divIcon({
       className: 'saya', iconSize: [56, 56], iconAnchor: [28, 28],
       html: '<svg viewBox="0 0 56 56"><path class="panah" d="M28 3 39 21Q28 15 17 21Z"/><circle cx="28" cy="28" r="9"/></svg>'
@@ -213,8 +217,11 @@ navigator.geolocation?.watchPosition(p => {
     putar();
   }
   titikSaya.setLatLng(posisi);
-  if (ikuti) { map.setView(posisi, 17); ikuti = false; }
-}, e => console.warn(e.message), { enableHighAccuracy: true, maximumAge: 0 });
+  lingkaran.setLatLng(posisi).setRadius(teliti);
+  $('#akurasi').hidden = false;
+  $('#akurasi').textContent = `Akurasi GPS ±${Math.round(teliti)} m`;
+  if (ikuti) { map.setView(posisi, 18); ikuti = false; }
+};
 
 $('#bLokasi').onclick = () => posisi ? map.setView(posisi, 18) : alert('Lokasi belum didapat. Nyalakan GPS dan izinkan lokasi di browser.');
 $('#bTambah').onclick = () => {

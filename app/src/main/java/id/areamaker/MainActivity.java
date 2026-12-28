@@ -7,6 +7,9 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
+import android.location.LocationManager;
+import android.location.LocationListener;
+import android.location.Location;
 import android.hardware.SensorManager;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorEvent;
@@ -30,14 +33,14 @@ import android.widget.Toast;
 import java.io.IOException;
 import java.io.OutputStream;
 
-public class MainActivity extends Activity implements SensorEventListener {
+public class MainActivity extends Activity implements SensorEventListener, LocationListener {
+    private long gpsTerakhir;
     private long arahTerkirim;
     private static final String HOST = "areamaker.local";
     private static final int PILIH = 1, SIMPAN = 2;
     private WebView web;
     private ValueCallback<Uri[]> pilihFile;
-    private GeolocationPermissions.Callback izinLokasi;
-    private String asal, isiCadangan;
+    private String isiCadangan;
     private Uri fotoKamera;
     private static final String REPO_APK = "nacoz99/area-maker-apk";
 
@@ -92,18 +95,6 @@ public class MainActivity extends Activity implements SensorEventListener {
 
         web.setWebChromeClient(new WebChromeClient() {
             @Override
-            public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback c) {
-                if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
-                    c.invoke(origin, true, false);
-                } else {
-                    asal = origin;
-                    izinLokasi = c;
-                    requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,
-                            Manifest.permission.ACCESS_COARSE_LOCATION}, 1);
-                }
-            }
-
-            @Override
             public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> c, FileChooserParams p) {
                 if (pilihFile != null) pilihFile.onReceiveValue(null);
                 pilihFile = c;
@@ -139,6 +130,10 @@ public class MainActivity extends Activity implements SensorEventListener {
         getWindow().setStatusBarColor(0xFFC8102E);
         registerReceiver(hasilPasang, new IntentFilter(AKSI_PASANG), Context.RECEIVER_NOT_EXPORTED);
         cekUpdate();
+        if (!diizinkan(Manifest.permission.ACCESS_FINE_LOCATION)) {
+            requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION}, 1);
+        }
     }
 
     @Override
@@ -147,11 +142,13 @@ public class MainActivity extends Activity implements SensorEventListener {
         SensorManager sm = getSystemService(SensorManager.class);
         Sensor kompas = sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
         if (kompas != null) sm.registerListener(this, kompas, SensorManager.SENSOR_DELAY_UI);
+        mulaiGps();
     }
 
     @Override
     protected void onPause() {
         getSystemService(SensorManager.class).unregisterListener(this);
+        getSystemService(LocationManager.class).removeUpdates(this);
         super.onPause();
     }
 
@@ -319,10 +316,44 @@ public class MainActivity extends Activity implements SensorEventListener {
 
     @Override
     public void onRequestPermissionsResult(int kode, String[] p, int[] hasil) {
-        if (izinLokasi == null) return;
-        boolean boleh = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
-        izinLokasi.invoke(asal, boleh, false);
-        izinLokasi = null;
+        mulaiGps();
+    }
+
+    private boolean diizinkan(String izin) {
+        return checkSelfPermission(izin) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void mulaiGps() {
+        if (!diizinkan(Manifest.permission.ACCESS_FINE_LOCATION)) {
+            if (diizinkan(Manifest.permission.ACCESS_COARSE_LOCATION)) {
+                pesan("Aktifkan 'Lokasi akurat' di izin aplikasi");
+            }
+            return;
+        }
+        LocationManager lm = getSystemService(LocationManager.class);
+        for (String sumber : new String[]{LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER}) {
+            if (lm.getAllProviders().contains(sumber)) lm.requestLocationUpdates(sumber, 1000, 0, this);
+        }
+    }
+
+    @Override
+    public void onLocationChanged(Location l) {
+        long kini = System.currentTimeMillis();
+        if (LocationManager.GPS_PROVIDER.equals(l.getProvider())) gpsTerakhir = kini;
+        else if (kini - gpsTerakhir < 15000) return;
+        web.evaluateJavascript("window.lokasi && lokasi(" + l.getLatitude() + "," + l.getLongitude() + ","
+                + l.getAccuracy() + "," + l.getSpeed() + ")", null);
+    }
+
+    @Override
+    public void onStatusChanged(String s, int status, Bundle b) { }
+
+    @Override
+    public void onProviderEnabled(String s) { }
+
+    @Override
+    public void onProviderDisabled(String s) {
+        if (LocationManager.GPS_PROVIDER.equals(s)) pesan("Nyalakan GPS");
     }
 
     @Override
