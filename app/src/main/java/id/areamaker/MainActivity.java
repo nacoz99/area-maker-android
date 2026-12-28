@@ -6,6 +6,12 @@ import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.location.Address;
+import android.location.Geocoder;
+import android.os.Environment;
+import android.util.Base64;
+import java.util.List;
+import java.util.Locale;
 import android.os.Bundle;
 import android.location.LocationManager;
 import android.location.LocationListener;
@@ -39,8 +45,9 @@ import java.io.OutputStream;
 public class MainActivity extends Activity implements SensorEventListener, LocationListener {
     private long gpsTerakhir;
     private long arahTerkirim;
+    private volatile boolean modeKamera;
     private static final String HOST = "areamaker.local";
-    private static final int PILIH = 1, SIMPAN = 2;
+    private static final int PILIH = 1, SIMPAN = 2, KAMERA = 3;
     private WebView web;
     private ValueCallback<Uri[]> pilihFile;
     private String isiCadangan;
@@ -68,6 +75,7 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
         setContentView(web);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
+        web.getSettings().setMediaPlaybackRequiresUserGesture(false);
         web.addJavascriptInterface(this, "Android");
 
         web.setWebViewClient(new WebViewClient() {
@@ -98,11 +106,28 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
 
         web.setWebChromeClient(new WebChromeClient() {
             @Override
+            public void onPermissionRequest(PermissionRequest r) {
+                // Hanya halaman aplikasi sendiri yang boleh memakai kamera, tanpa mikrofon
+                if (HOST.equals(r.getOrigin().getHost()) && diizinkan(Manifest.permission.CAMERA)) {
+                    r.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+                } else {
+                    r.deny();
+                }
+            }
+
+            @Override
             public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> c, FileChooserParams p) {
                 if (pilihFile != null) pilihFile.onReceiveValue(null);
                 pilihFile = c;
                 hapusFotoSementara();
                 Intent i;
+                if (p.isCaptureEnabled() && !diizinkan(Manifest.permission.CAMERA)) {
+                    pilihFile.onReceiveValue(null);
+                    pilihFile = null;
+                    requestPermissions(new String[]{Manifest.permission.CAMERA}, 1);
+                    pesan("Izinkan kamera, lalu tekan Ambil foto lagi");
+                    return true;
+                }
                 if (p.isCaptureEnabled()) {
                     ContentValues isi = new ContentValues();
                     isi.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
@@ -164,8 +189,11 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
         float[] hasil = new float[3];
         SensorManager.getRotationMatrixFromVector(matriks, e.values);
         SensorManager.getOrientation(matriks, hasil);
-        int derajat = (int) (Math.toDegrees(hasil[0]) + 360) % 360;
-        web.evaluateJavascript("window.arah && arah(" + derajat + ")", null);
+        // Peta memakai arah ujung atas HP, kamera memakai arah lensa belakang (HP dipegang tegak)
+        double radian = modeKamera ? Math.atan2(-matriks[2], -matriks[5]) : hasil[0];
+        int derajat = (int) (Math.toDegrees(radian) + 360) % 360;
+        String fungsi = modeKamera ? "arahKamera" : "arah";
+        web.evaluateJavascript("window." + fungsi + " && " + fungsi + "(" + derajat + ")", null);
     }
 
     @Override
@@ -281,6 +309,52 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
     }
 
     @JavascriptInterface
+    public void mintaKamera() {
+        runOnUiThread(() -> {
+            if (diizinkan(Manifest.permission.CAMERA)) web.evaluateJavascript("kameraSiap()", null);
+            else requestPermissions(new String[]{Manifest.permission.CAMERA}, KAMERA);
+        });
+    }
+
+    @JavascriptInterface
+    public void modeKamera(boolean aktif) {
+        modeKamera = aktif;
+    }
+
+    @JavascriptInterface
+    public void cariAlamatFoto(double lat, double lng) {
+        new Thread(() -> {
+            try {
+                List<Address> hasil = new Geocoder(this, new Locale("id", "ID")).getFromLocation(lat, lng, 1);
+                if (hasil == null || hasil.isEmpty()) return;
+                String alamat = JSONObject.quote(hasil.get(0).getAddressLine(0));
+                runOnUiThread(() -> web.evaluateJavascript(
+                        "alamatFoto(" + alamat + "," + lat + "," + lng + ")", null));
+            } catch (IOException e) {
+                // Tidak ada internet: foto tetap bisa diambil tanpa alamat
+            }
+        }).start();
+    }
+
+    // Disimpan ke Galeri, folder Pictures/AreaMaker
+    @JavascriptInterface
+    public boolean simpanFoto(String base64, String nama) {
+        ContentValues isi = new ContentValues();
+        isi.put(MediaStore.Images.Media.DISPLAY_NAME, nama);
+        isi.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+        isi.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/AreaMaker");
+        Uri uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, isi);
+        if (uri == null) return false;
+        try (OutputStream o = getContentResolver().openOutputStream(uri)) {
+            o.write(Base64.decode(base64, Base64.DEFAULT));
+            return true;
+        } catch (Exception e) {
+            getContentResolver().delete(uri, null, null);
+            return false;
+        }
+    }
+
+    @JavascriptInterface
     public void layarNyala(boolean nyala) {
         runOnUiThread(() -> web.setKeepScreenOn(nyala));
     }
@@ -339,6 +413,10 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
 
     @Override
     public void onRequestPermissionsResult(int kode, String[] p, int[] hasil) {
+        if (kode == KAMERA) {
+            if (diizinkan(Manifest.permission.CAMERA)) web.evaluateJavascript("kameraSiap()", null);
+            else pesan("Izin kamera ditolak. Aktifkan di pengaturan aplikasi.");
+        }
         mulaiGps();
     }
 
@@ -365,7 +443,8 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
         if (LocationManager.GPS_PROVIDER.equals(l.getProvider())) gpsTerakhir = kini;
         else if (kini - gpsTerakhir < 15000) return;
         web.evaluateJavascript("window.lokasi && lokasi(" + l.getLatitude() + "," + l.getLongitude() + ","
-                + l.getAccuracy() + "," + l.getSpeed() + ")", null);
+                + l.getAccuracy() + "," + l.getSpeed() + ","
+                + (l.hasAltitude() ? String.valueOf(l.getAltitude()) : "null") + ")", null);
     }
 
     @Override
