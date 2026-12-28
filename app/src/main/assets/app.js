@@ -1001,23 +1001,124 @@ $('#bNama').onclick = () => {
 };
 aturNama();
 
+
+// AREA_MAKER_STAGE_8_BACKUP_LENGKAP
 $('#bCadang').onclick = async () => {
-  const lengkap = await Promise.all(data.map(async b => ({ ...b, foto: await foto('get', b.id) })));
-  Android.simpanCadangan(JSON.stringify(lengkap), `cadangan-areamaker-${new Date().toISOString().slice(0, 10)}.json`);
-};
-$('#fPulih').onchange = async e => {
   try {
-    const masuk = JSON.parse(await e.target.files[0].text())
-      .filter(b => b.id && b.nama && Number.isFinite(b.lat) && Number.isFinite(b.lng));
-    for (const b of masuk) {
-      if (b.foto) await foto('put', b.foto, b.id);
+    const fotoRumah = {};
+    for (const b of data) {
+      const gambar = await foto('get', b.id);
+      if (gambar) fotoRumah[b.id] = gambar;
+    }
+
+    const fotoPOD = {};
+    for (const item of riwayatPOD) {
+      const gambar = await foto('get', item.podId);
+      if (gambar) fotoPOD[item.podId] = gambar;
+    }
+
+    const cadangan = {
+      aplikasi: 'Area Maker',
+      versiCadangan: 2,
+      dibuatPada: new Date().toISOString(),
+      data,
+      antar,
+      riwayatPOD,
+      fotoRumah,
+      fotoPOD
+    };
+
+    Android.simpanCadangan(
+      JSON.stringify(cadangan),
+      `cadangan-areamaker-lengkap-${new Date().toISOString().slice(0, 10)}.json`
+    );
+  } catch (err) {
+    alert('Gagal membuat cadangan: ' + (err.message || err));
+  }
+};
+
+$('#fPulih').onchange = async e => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+
+  try {
+    const isi = JSON.parse(await file.text());
+
+    // Mendukung format backup lama yang hanya berupa array penerima.
+    const versiLama = Array.isArray(isi);
+    const rumahMasuk = versiLama ? isi : isi.data;
+    if (!Array.isArray(rumahMasuk)) {
+      throw new Error('Format data penerima tidak ditemukan.');
+    }
+
+    const valid = rumahMasuk.filter(b =>
+      b && b.id && b.nama &&
+      Number.isFinite(Number(b.lat)) &&
+      Number.isFinite(Number(b.lng)) &&
+      Math.abs(Number(b.lat)) <= 90 &&
+      Math.abs(Number(b.lng)) <= 180
+    );
+
+    if (!valid.length && rumahMasuk.length) {
+      throw new Error('Data penerima tidak valid.');
+    }
+
+    if (!confirm(
+      `Pulihkan ${valid.length} data penerima` +
+      (versiLama ? ' dari backup lama?' :
+        `, ${Array.isArray(isi.antar) ? isi.antar.length : 0} daftar antaran, dan riwayat POD?`) +
+      '\nData dengan ID sama akan diperbarui. Lanjutkan?'
+    )) return;
+
+    // Pulihkan foto rumah dan gabungkan data penerima berdasarkan ID.
+    for (const b of valid) {
+      const gambar = !versiLama ? isi.fotoRumah?.[b.id] : b.foto;
+      if (gambar) await foto('put', gambar, b.id);
       delete b.foto;
     }
-    const gabung = new Map([...data, ...masuk].map(b => [b.id, b]));
-    data = [...gabung.values()]; simpan(); gambar();
-    alert(`${masuk.length} rumah dipulihkan.`);
-  } catch { alert('File cadangan tidak valid.'); }
-  e.target.value = '';
+
+    const gabungRumah = new Map(data.map(b => [b.id, b]));
+    valid.forEach(b => gabungRumah.set(b.id, b));
+    data = [...gabungRumah.values()];
+    simpan();
+
+    if (!versiLama) {
+      const antarMasuk = Array.isArray(isi.antar) ? isi.antar : [];
+      const validAntar = antarMasuk.filter(x =>
+        x && x.id && data.some(b => b.id === x.id)
+      );
+      const gabungAntar = new Map(antar.map(x => [x.id, x]));
+      validAntar.forEach(x => gabungAntar.set(x.id, x));
+      antar = [...gabungAntar.values()];
+      localStorage.setItem(KUNCI_ANTAR, JSON.stringify(antar));
+
+      const podMasuk = Array.isArray(isi.riwayatPOD) ? isi.riwayatPOD : [];
+      const validPOD = podMasuk.filter(x => x && x.podId && x.buyerId);
+      const gabungPOD = new Map(riwayatPOD.map(x => [x.podId, x]));
+      validPOD.forEach(x => gabungPOD.set(x.podId, x));
+      riwayatPOD = [...gabungPOD.values()];
+      simpanRiwayatPOD();
+
+      for (const [id, gambar] of Object.entries(isi.fotoPOD || {})) {
+        if (validPOD.some(x => x.podId === id) && gambar) {
+          await foto('put', gambar, id);
+        }
+      }
+    }
+
+    gambar();
+    tampilAntar();
+    tampilRingkasan();
+    alert(
+      `Pemulihan selesai.\n${valid.length} data penerima diproses.` +
+      (versiLama ? '\nBackup lama: data antaran dan POD tidak tersedia.' :
+        '\nData antaran, COD, resi, dan riwayat POD ikut dipulihkan.')
+    );
+  } catch (err) {
+    alert('File cadangan gagal dipulihkan: ' + (err.message || err));
+  } finally {
+    e.target.value = '';
+  }
 };
 
 gambar(); tampilRingkasan();
