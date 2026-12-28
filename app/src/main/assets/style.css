@@ -118,3 +118,11 @@ nav button::before{content:"";width:24px;height:24px;flex:none;background:curren
 #dAsistenWA textarea{width:100%;min-height:130px;resize:vertical}
 #dAsistenWA .aksi{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #dAsistenWA #salinPesanWA{grid-column:1/-1}
+
+
+/* Stage 5 - Pencarian resi */
+#dCariResi{width:min(94vw,460px)}
+#cariResiTersimpan{width:100%;margin:8px 0}
+#hasilCariResi li{padding:12px 0;border-bottom:1px solid var(--garis)}
+#hasilCariResi p{margin:4px 0;font-size:14px;overflow-wrap:anywhere}
+#hasilCariResi .aksi{grid-template-columns:1fr 1fr}

@@ -220,6 +220,16 @@ function urutkan(terjauhDulu) {
 let resiBaru = null, sorot = null;
 function pasang(id) {
   let x = antar.find(a => a.id === id);
+  if (resiBaru) {
+    const pemilik = antar.find(a => (a.resi || []).includes(resiBaru));
+    if (pemilik) {
+      alert('Nomor resi ini sudah terpasang pada penerima lain.');
+      resiBaru = null;
+      sorot = pemilik.resi.find(r => r === sorot) || null;
+      tampilAntar();
+      return;
+    }
+  }
   if (!x) antar.push(x = { id });
   if (resiBaru) {
     x.resi = [...(x.resi || []), resiBaru];
@@ -269,6 +279,80 @@ function tampilPilihan() {
   if (q && !hasil.length) $('#pilihan').append(el('li', 'Tidak ada. Tandai rumahnya dulu.'));
 }
 
+
+
+// AREA_MAKER_STAGE_5_RESI_SEARCH
+function cariResiTersimpan() {
+  const input = $('#cariResiTersimpan');
+  const wadah = $('#hasilCariResi');
+  if (!input || !wadah) return;
+
+  const q = input.value.trim().toLowerCase();
+  wadah.replaceChildren();
+
+  if (!q) {
+    wadah.append(el('p', 'Ketik nomor resi atau nama penerima.'));
+    return;
+  }
+
+  const hasil = [];
+  antar.forEach(x => {
+    const b = buyer(x.id);
+    if (!b) return;
+    (x.resi || []).forEach(r => {
+      if (r.toLowerCase().includes(q) || b.nama.toLowerCase().includes(q)) {
+        hasil.push({ x, b, r });
+      }
+    });
+  });
+
+  if (!hasil.length) {
+    wadah.append(el('p', 'Resi tidak ditemukan dalam daftar antaran HP ini.'));
+    return;
+  }
+
+  hasil.slice(0, 30).forEach(({ x, b, r }) => {
+    const item = el('li');
+    item.append(
+      el('strong', r),
+      el('p', 'Penerima: ' + b.nama),
+      el('p', 'Area: ' + (b.area || b.alamat || 'Belum diisi')),
+      el('p', 'Status: ' + (x.selesai ? 'Sudah ditandai selesai' : 'Belum selesai'))
+    );
+    const aksi = el('div', '', { className: 'aksi' });
+    aksi.append(el('button', 'Lihat penerima', {
+      onclick: () => {
+        $('#dCariResi').close();
+        $('#dAntar').close();
+        map.setView([b.lat, b.lng], 18);
+        pin[b.id]?.openPopup();
+      }
+    }));
+    aksi.append(el('button', 'Sorot di daftar', {
+      onclick: () => {
+        sorot = r;
+        resiBaru = null;
+        $('#cariResiTersimpan').value = '';
+        $('#dCariResi').close();
+        tampilAntar();
+        $('#dAntar').showModal();
+      }
+    }));
+    item.append(aksi);
+    wadah.append(item);
+  });
+
+  if (hasil.length > 30) {
+    wadah.append(el('p', `Menampilkan 30 dari ${hasil.length} hasil.`));
+  }
+}
+
+$('#cariResiTersimpan').oninput = cariResiTersimpan;
+$('#bCariResi').onclick = () => {
+  $('#cariResiTersimpan').value = '';
+  cariResiTersimpan();
+  $('#dCariResi').showModal();
+};
 
 // AREA_MAKER_STAGE_4_WHATSAPP
 let targetWA = null;

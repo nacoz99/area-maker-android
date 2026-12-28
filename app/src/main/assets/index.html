@@ -97,11 +97,19 @@
   <menu><button data-tutup>Tutup</button></menu>
 </dialog>
 
+<dialog id="dCariResi">
+  <h2>Cari paket berdasarkan resi</h2>
+  <input id="cariResiTersimpan" type="search" placeholder="Nomor resi atau nama penerima">
+  <ul id="hasilCariResi"></ul>
+  <menu><button data-tutup>Tutup</button></menu>
+</dialog>
+
 <dialog id="dAntar">
   <h2>Antar hari ini</h2>
   <div class="aksi">
     <button id="bPindai" class="utama">Pindai resi J&amp;T</button>
     <button id="bKetik">Ketik resi</button>
+    <button id="bCariResi">Cari resi tersimpan</button>
   </div>
   <div id="statusResi" hidden></div>
   <input id="cariAntar" type="search" placeholder="Cari nama atau HP buyer di resi" aria-label="Tambah buyer">
