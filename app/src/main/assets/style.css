@@ -91,3 +91,15 @@ nav button::before{content:"";width:24px;height:24px;flex:none;background:curren
 .stat.red strong{color:var(--merah)}
 .codRingkas{margin-top:12px;padding:12px;border-radius:10px;background:#fff4f5;border:1px solid #f0c5cc}
 .codRingkas p{margin:6px 0 0;white-space:pre-line;font-size:14px}
+
+#fokusAntar{margin:12px 0;padding:13px;border:1px solid var(--garis);border-left:5px solid var(--merah);border-radius:10px;background:#f8f9fa}
+#fokusAntar .fokusLabel{font-size:11px;font-weight:800;letter-spacing:.07em;color:#687078;text-transform:uppercase}
+#fokusAntar .fokusNama{display:block;margin:5px 0 2px;font-size:19px;line-height:1.25}
+#fokusAntar .fokusInfo{margin:4px 0 10px;font-size:13px;white-space:pre-line;color:#4d555d}
+#fokusAntar .progressTrack{height:8px;margin:8px 0;background:#e4e7eb;border-radius:20px;overflow:hidden}
+#fokusAntar .progressFill{height:100%;background:var(--merah);border-radius:20px}
+#fokusAntar .progressText{font-size:12px;color:#687078}
+#fokusAntar .fokusActions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px}
+#fokusAntar .fokusActions a,#fokusAntar .fokusActions button{display:flex;align-items:center;justify-content:center;min-height:42px;padding:9px;border:1px solid var(--garis);border-radius:8px;background:#fff;color:var(--tinta);font-size:13px;font-weight:700;text-decoration:none;text-align:center}
+#fokusAntar .fokusActions .utama{background:var(--merah);border-color:var(--merah);color:#fff}
+#fokusAntar .fokusKosong{font-size:14px;margin:6px 0 0}

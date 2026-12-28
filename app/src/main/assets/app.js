@@ -144,6 +144,52 @@ function tampilRingkasan(){
   $('#rekapCod').textContent='Total COD: '+rupiah(s.cod)+'\nSudah diterima: '+rupiah(s.codDiterima)+'\nBelum diterima: '+rupiah(s.codBelum);
 }
 $('#bRingkasan').onclick=()=>{tampilRingkasan();$('#dRingkasan').showModal()};
+
+function tampilFokusAntar(){
+  const w=$('#fokusAntar');
+  if(!w)return;
+  const selesai=antar.filter(x=>x.selesai).length;
+  const aktif=antar.filter(x=>!x.selesai);
+  const total=antar.length;
+  const persen=total?Math.round(selesai/total*100):0;
+  const isi=[
+    el('div','PROGRES PENGANTARAN',{className:'fokusLabel'}),
+    el('div',`${selesai} dari ${total} penerima selesai`,{className:'progressText'})
+  ];
+  const track=el('div','',{className:'progressTrack'});
+  const fill=el('div','',{className:'progressFill'}); fill.style.width=persen+'%'; track.append(fill);
+  isi.push(track);
+  if(!aktif.length){
+    isi.push(el('strong',total?'Semua penerima selesai':'Belum ada daftar antaran',{className:'fokusNama'}));
+    isi.push(el('p',total?'Mantap. Semua tujuan pada daftar ini sudah ditandai selesai.':'Pindai resi atau tambahkan penerima untuk memulai.',{className:'fokusKosong'}));
+    w.replaceChildren(...isi);
+    return;
+  }
+  const x=aktif[0], b=buyer(x.id);
+  if(!b){w.replaceChildren(...isi,el('p','Data penerima tidak ditemukan.'));return;}
+  const jarak=posisi?`${(map.distance(posisi,titik(x.id))/1000).toFixed(2)} km dari lokasi GPS sekarang`:'Jarak GPS belum tersedia';
+  const paket=(x.resi||[]).length;
+  const info=[b.area||b.alamat||'Alamat belum diisi',jarak,`${paket} paket${x.cod>0?' · COD '+rupiah(x.cod):' · Non-COD'}`].join('\n');
+  isi.push(el('div','TUJUAN BERIKUTNYA',{className:'fokusLabel'}));
+  isi.push(el('strong',b.nama,{className:'fokusNama'}));
+  isi.push(el('p',info,{className:'fokusInfo'}));
+  const aksi=el('div','',{className:'fokusActions'});
+  aksi.append(el('a','Buka navigasi',{className:'utama',target:'_blank',rel:'noopener',href:`https://www.google.com/maps/dir/?api=1&destination=${b.lat},${b.lng}&travelmode=driving`}));
+  aksi.append(el('button','Lihat di peta',{onclick:()=>{
+    $('#dAntar').close();
+    map.setView([b.lat,b.lng],18);
+    pin[b.id]?.openPopup();
+  }}));
+  aksi.append(el('button','Tandai selesai',{className:'utama',onclick:()=>{
+    const peringatan=x.cod>0&&!x.codDiterima?`\n\nPERHATIAN: COD ${rupiah(x.cod)} belum dikonfirmasi diterima. Pastikan pembayaran sudah diterima sebelum menyelesaikan pencatatan.`:'';
+    if(!confirm(`Tandai pengantaran ${b.nama} selesai?${peringatan}`))return;
+    x.selesai=true;
+    simpanAntar();
+  }}));
+  isi.push(aksi);
+  w.replaceChildren(...isi);
+}
+
 // Tetangga terdekat, lalu 2-opt untuk membuang jalur bolak-balik
 function susun(mulai, ids) {
   const sisa = [...ids], rute = [];
@@ -272,6 +318,7 @@ function tampilAntar() {
     return li;
   }));
   if (!antar.length) $('#urutan').append(el('li', 'Cari buyer di atas untuk menambah paket.'));
+  tampilFokusAntar();
   tampilRingkasan();
 }
 $('#bPindai').onclick = () => window.Android?.pindaiResi ? Android.pindaiResi() : alert('Pemindai hanya ada di aplikasi Android.');
