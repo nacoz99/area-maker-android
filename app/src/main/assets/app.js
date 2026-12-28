@@ -236,6 +236,11 @@ $('#bDekat').onclick = () => urutkan(false);
 $('#bJauh').onclick = () => urutkan(true);
 $('#bKosong').onclick = () => { if (confirm('Kosongkan daftar antaran?')) { antar = []; resiBaru = sorot = null; simpanAntar(); } };
 
+// Pin runcing, ujung bawahnya tepat di titik rumah
+const ikonPin = (kelas = '') => L.divIcon({
+  className: `pin ${kelas}`, iconSize: [30, 58], iconAnchor: [15, 57], popupAnchor: [0, -54], tooltipAnchor: [12, -8],
+  html: '<svg viewBox="0 0 30 58"><path class="badan" d="M15 1C7.3 1 1 7.3 1 15c0 10 11 17 14 42 3-25 14-32 14-42C29 7.3 22.7 1 15 1Z"/><circle class="cincin" cx="15" cy="15" r="9.5"/><circle cx="15" cy="15" r="4.5"/></svg>'
+});
 function gambar() {
   const areas = [...new Set(data.map(b => b.area).filter(Boolean))].sort();
   const dipilih = $('#pilihArea').value;
@@ -245,8 +250,8 @@ function gambar() {
   grup.clearLayers();
   const hasil = data.filter(cocok);
   hasil.forEach(b => {
-    pin[b.id] = L.circleMarker([b.lat, b.lng], { radius: 10, color: '#fff', weight: 3, fillColor: '#c8102e', fillOpacity: 1 })
-      .bindTooltip(el('span', labelPin(b)), { permanent: true, direction: 'right' })
+    pin[b.id] = L.marker([b.lat, b.lng], { icon: ikonPin() })
+      .bindTooltip(el('span', labelPin(b)), { permanent: true, direction: 'right', className: 'nama', opacity: 1 })
       .bindPopup(() => kartu(b)).addTo(grup);
   });
   $('#daftar').replaceChildren(...hasil.map(b => {
@@ -319,6 +324,7 @@ function putar() {
   const svg = titikSaya?.getElement()?.querySelector('svg');
   if (!svg) return;
   svg.querySelector('.panah').style.display = sudut === null ? 'none' : '';
+  svg.querySelector('.titik').style.display = sudut === null ? '' : 'none';
   svg.style.transform = `rotate(${(sudutTampil ?? sudut ?? 0) + map.getBearing()}deg)`;
 }
 map.on('rotate', () => {
@@ -402,7 +408,7 @@ window.lokasi = (lat, lng, teliti, laju) => {
     lingkaran = L.circle(posisi, { radius: teliti, interactive: false, weight: 1, color: '#1a73e8', fillOpacity: 0.12 }).addTo(map);
     titikSaya = L.marker(posisi, { interactive: false, keyboard: false, icon: L.divIcon({
       className: 'saya', iconSize: [56, 56], iconAnchor: [28, 28],
-      html: '<svg viewBox="0 0 56 56"><path class="panah" d="M28 3 39 21Q28 15 17 21Z"/><circle cx="28" cy="28" r="9"/></svg>'
+      html: '<svg viewBox="0 0 56 56"><path class="panah" d="M28 6 45 47 28 38 11 47Z"/><circle class="titik" cx="28" cy="28" r="9"/></svg>'
     }) }).addTo(map);
     putar();
   }
@@ -431,7 +437,7 @@ function keTitik(lat, lng, nama) {
     bukaForm(null, L.latLng(lat, lng)); pinCari.remove();
   }}));
   map.setView([lat, lng], 18);
-  pinCari = L.circleMarker([lat, lng], { radius: 10, color: '#fff', weight: 3, fillColor: '#f59f00', fillOpacity: 1 })
+  pinCari = L.marker([lat, lng], { icon: ikonPin('cari') })
     .addTo(map).bindPopup(isi).openPopup();
 }
 function baris(teks, aksi) {
