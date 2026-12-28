@@ -13,6 +13,7 @@
 <header>
   <input id="cari" type="search" placeholder="Cari nama, HP, alamat" aria-label="Cari buyer">
 </header>
+<button id="bRingkasan" type="button">Ringkasan kerja</button>
 <div id="akurasi" hidden></div>
 <button id="bUtara" hidden>Utara di atas</button>
 <nav>
@@ -62,6 +63,14 @@
 <dialog id="dFoto">
   <div id="fotoBesar" class="geser"></div>
   <p id="nomorFoto"></p>
+  <menu><button data-tutup>Tutup</button></menu>
+</dialog>
+
+<dialog id="dRingkasan">
+  <h2>Ringkasan kerja hari ini</h2>
+  <p class="dashboardSub">Data dihitung dari daftar antaran di HP ini.</p>
+  <div id="kartuStat" class="statGrid"></div>
+  <section class="codRingkas"><strong>Rekap COD</strong><p id="rekapCod">Belum ada data COD.</p></section>
   <menu><button data-tutup>Tutup</button></menu>
 </dialog>
 

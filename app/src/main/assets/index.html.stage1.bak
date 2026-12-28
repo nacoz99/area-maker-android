@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#c8102e">
+<title>Area Maker</title>
+<link rel="stylesheet" href="leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="map"></div>
+<header>
+  <input id="cari" type="search" placeholder="Cari nama, HP, alamat" aria-label="Cari buyer">
+</header>
+<div id="akurasi" hidden></div>
+<button id="bUtara" hidden>Utara di atas</button>
+<nav>
+  <button id="bAntar">Antar</button>
+  <button id="bDaftar">Daftar</button>
+  <button id="bKamera">Kamera</button>
+  <button id="bTambah" class="utama">Tandai</button>
+  <button id="bIkuti">Ikuti</button>
+  <button id="bLokasi">Lokasi</button>
+  <button id="bMenu">Menu</button>
+</nav>
+
+<dialog id="dForm">
+  <form method="dialog" id="form">
+    <h2 id="judul">Rumah buyer</h2>
+    <label>Nama buyer<input name="nama" required></label>
+    <label>Nomor HP<input name="hp" type="tel"></label>
+    <label>Alamat di resi<textarea name="alamat" rows="2"></textarea></label>
+    <label>Area / kampung<input name="area" list="areas"></label>
+    <datalist id="areas"></datalist>
+    <label>Patokan rumah<textarea name="catatan" rows="3" placeholder="Pagar hijau, sebelah warung"></textarea></label>
+    <div id="pratinjau" class="geser" hidden></div>
+    <div class="aksi">
+      <label class="tombol">Ambil foto<input class="fFoto" type="file" accept="image/*" capture="environment" hidden></label>
+      <label class="tombol">Dari galeri<input class="fFoto" type="file" accept="image/*" multiple hidden></label>
+    </div>
+    <menu><button type="button" id="bBatal">Batal</button><button id="bSimpan" class="utama">Simpan</button></menu>
+  </form>
+</dialog>
+
+<dialog id="dDaftar">
+  <h2>Daftar buyer</h2>
+  <select id="pilihArea" aria-label="Pilih area"></select>
+  <ul id="daftar"></ul>
+  <menu><button data-tutup>Tutup</button></menu>
+</dialog>
+
+<dialog id="dWa">
+  <h2>Hubungi lewat</h2>
+  <div class="aksi">
+    <button id="bWa">WhatsApp</button>
+    <button id="bWaBisnis">WA Business</button>
+  </div>
+  <menu><button data-tutup>Batal</button></menu>
+</dialog>
+
+<dialog id="dFoto">
+  <div id="fotoBesar" class="geser"></div>
+  <p id="nomorFoto"></p>
+  <menu><button data-tutup>Tutup</button></menu>
+</dialog>
+
+<dialog id="dAntar">
+  <h2>Antar hari ini</h2>
+  <div class="aksi">
+    <button id="bPindai" class="utama">Pindai resi J&amp;T</button>
+    <button id="bKetik">Ketik resi</button>
+  </div>
+  <div id="statusResi" hidden></div>
+  <input id="cariAntar" type="search" placeholder="Cari nama atau HP buyer di resi" aria-label="Tambah buyer">
+  <ul id="pilihan"></ul>
+  <div class="aksi">
+    <button id="bDekat" class="utama">Terdekat dulu</button>
+    <button id="bJauh">Terjauh dulu</button>
+  </div>
+  <ul id="urutan"></ul>
+  <menu><button id="bKosong">Kosongkan</button><button data-tutup>Tutup</button></menu>
+</dialog>
+
+<dialog id="dCari">
+  <h2>Hasil pencarian</h2>
+  <ul id="hasilCari"></ul>
+  <menu><button data-tutup>Tutup</button></menu>
+</dialog>
+
+<dialog id="dMenu">
+  <h2>Menu</h2>
+  <p id="info"></p>
+  <button id="bJenis">Ganti peta satelit / jalan</button>
+  <button id="bNama">Tampilkan / sembunyikan nama jalan</button>
+  <button id="bGoogle">Atur peta satelit Google</button>
+  <button id="bCadang">Simpan cadangan</button>
+  <label class="tombol">Pulihkan cadangan<input id="fPulih" type="file" accept=".json,application/json" hidden></label>
+  <menu><button data-tutup>Tutup</button></menu>
+</dialog>
+
+<script src="leaflet.js"></script>
+<script src="leaflet-rotate.js"></script>
+<dialog id="dKamera">
+  <div id="layarKamera">
+    <video id="video" autoplay muted playsinline></video>
+    <canvas id="cap"></canvas>
+  </div>
+  <p id="statusKamera"></p>
+  <div id="tombolKamera">
+    <button id="bTutupKamera">Tutup</button>
+    <button id="bJepret" class="utama">Jepret</button>
+  </div>
+</dialog>
+
+<script src="app.js"></script>
+<script src="kamera.js"></script>
+</body>
+</html>

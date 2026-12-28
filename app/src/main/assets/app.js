@@ -114,8 +114,36 @@ function labelPin(b) {
 }
 function simpanAntar() {
   localStorage.setItem(KUNCI_ANTAR, JSON.stringify(antar));
-  gambar(); tampilAntar();
+  gambar(); tampilAntar(); tampilRingkasan();
 }
+const rupiah=n=>new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(Number(n)||0);
+function hitungRingkasan(){
+  const paket=antar.reduce((n,x)=>n+(x.resi||[]).length,0);
+  const terkirim=antar.filter(x=>x.selesai).reduce((n,x)=>n+(x.resi||[]).length,0);
+  const cod=antar.reduce((n,x)=>n+(Number(x.cod)||0),0);
+  const codDiterima=antar.reduce((n,x)=>n+(x.codDiterima?Number(x.cod)||0:0),0);
+  return {paket,terkirim,belum:Math.max(0,paket-terkirim),penerima:antar.length,cod,codDiterima,codBelum:Math.max(0,cod-codDiterima)};
+}
+function tampilRingkasan(){
+  const w=$('#kartuStat'); if(!w)return;
+  const s=hitungRingkasan();
+  const isi=[
+    ['Total paket',s.paket,'Dari resi yang dipasangkan'],
+    ['Paket terkirim',s.terkirim,'Resi pada penerima selesai'],
+    ['Belum terkirim',s.belum,'Resi yang masih dalam daftar'],
+    ['Penerima',s.penerima,'Alamat dalam daftar antaran'],
+    ['Total COD',rupiah(s.cod),'Nilai COD yang dicatat'],
+    ['COD diterima',rupiah(s.codDiterima),'Pembayaran dikonfirmasi'],
+    ['COD belum diterima',rupiah(s.codBelum),'Perlu ditagih / dikonfirmasi']
+  ];
+  w.replaceChildren(...isi.map((v,i)=>{
+    const k=el('div','',{className:'stat '+(i===6?'red':'')});
+    k.append(el('strong',String(v[1])),el('span',v[0]),el('small',v[2]));
+    return k;
+  }));
+  $('#rekapCod').textContent='Total COD: '+rupiah(s.cod)+'\nSudah diterima: '+rupiah(s.codDiterima)+'\nBelum diterima: '+rupiah(s.codBelum);
+}
+$('#bRingkasan').onclick=()=>{tampilRingkasan();$('#dRingkasan').showModal()};
 // Tetangga terdekat, lalu 2-opt untuk membuang jalur bolak-balik
 function susun(mulai, ids) {
   const sisa = [...ids], rute = [];
@@ -214,6 +242,23 @@ function tampilAntar() {
     aksi.append(
       el('a', 'Rute', { target: '_blank', href: `https://www.google.com/maps/dir/?api=1&destination=${b.lat},${b.lng}` }),
       el('button', x.selesai ? 'Batalkan selesai' : 'Selesai', { onclick: () => { x.selesai = !x.selesai; simpanAntar(); } }));
+    aksi.append(el('button',x.cod?'COD '+rupiah(x.cod):'Atur COD',{onclick:()=>{
+      const nilai=prompt('Masukkan nominal COD untuk penerima ini (rupiah). Isi 0 jika non-COD.',String(Number(x.cod)||0));
+      if(nilai===null)return;
+      const angka=Number(nilai.replace(/[^0-9]/g,''));
+      if(!Number.isSafeInteger(angka)||angka<0){alert('Nominal COD tidak valid.');return;}
+      x.cod=angka;
+      if(!angka)x.codDiterima=false;
+      simpanAntar();
+    }}));
+    if(x.cod>0)aksi.append(el('button',x.codDiterima?'COD diterima ✓':'Konfirmasi COD',{
+      className:x.codDiterima?'':'utama',
+      onclick:()=>{
+        if(!x.codDiterima&&!confirm('Konfirmasi menerima COD '+rupiah(x.cod)+' dari '+b.nama+'?'))return;
+        x.codDiterima=!x.codDiterima;
+        simpanAntar();
+      }
+    }));
     if (resiBaru) aksi.append(el('button', 'Pasang resi di sini', { className: 'utama', onclick: () => pasang(x.id) }));
     li.append(aksi);
     (x.resi || []).forEach(r => {
@@ -227,6 +272,7 @@ function tampilAntar() {
     return li;
   }));
   if (!antar.length) $('#urutan').append(el('li', 'Cari buyer di atas untuk menambah paket.'));
+  tampilRingkasan();
 }
 $('#bPindai').onclick = () => window.Android?.pindaiResi ? Android.pindaiResi() : alert('Pemindai hanya ada di aplikasi Android.');
 $('#bKetik').onclick = () => { const r = prompt('Ketik nomor resi'); if (r) window.resi(r); };
@@ -599,6 +645,6 @@ $('#fPulih').onchange = async e => {
   e.target.value = '';
 };
 
-gambar();
+gambar(); tampilRingkasan();
 if (data.length) map.fitBounds(data.map(b => [b.lat, b.lng]), { maxZoom: 16 });
 navigator.storage?.persist?.();

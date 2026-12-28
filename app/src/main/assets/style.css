@@ -79,3 +79,15 @@ nav button::before{content:"";width:24px;height:24px;flex:none;background:curren
 #bIkuti{--ikon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M12%203l7%2017-7-4-7%204z%27/%3E%3C/svg%3E")}
 #bLokasi{--ikon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2712%27%20r%3D%277%27/%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2712%27%20r%3D%272%27/%3E%3Cpath%20d%3D%27M12%202v3M12%2019v3M2%2012h3M19%2012h3%27/%3E%3C/svg%3E")}
 #bMenu{--ikon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4%207h16M4%2012h16M4%2017h16%27/%3E%3C/svg%3E")}
+
+#bRingkasan{position:fixed;z-index:1001;top:calc(66px + env(safe-area-inset-top));right:10px;padding:9px 12px;background:#1c1f23;color:#fff;border-color:#1c1f23;box-shadow:0 2px 8px #0004;font-size:13px}
+#dRingkasan{width:min(94vw,460px)}
+.dashboardSub{font-size:13px;color:#687078;margin:0 0 12px}
+.statGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.stat{padding:12px;border:1px solid var(--garis);border-radius:10px;background:#fafafa;min-width:0}
+.stat strong{display:block;font-size:21px;line-height:1.2;overflow-wrap:anywhere}
+.stat span{display:block;margin-top:5px;font-size:12px;color:#687078}
+.stat small{display:block;margin-top:3px;font-size:10px;color:#879098}
+.stat.red strong{color:var(--merah)}
+.codRingkas{margin-top:12px;padding:12px;border-radius:10px;background:#fff4f5;border:1px solid #f0c5cc}
+.codRingkas p{margin:6px 0 0;white-space:pre-line;font-size:14px}
