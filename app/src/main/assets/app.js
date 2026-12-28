@@ -262,7 +262,7 @@ function gambar() {
     }}), el('div', b.area || ''));
     return li;
   }));
-  if (!hasil.length) $('#daftar').append(el('li', 'Belum ada rumah. Tekan "+ Tandai rumah".'));
+  if (!hasil.length) $('#daftar').append(el('li', 'Belum ada rumah. Tekan "Tandai".'));
   $('#info').textContent = `${data.length} rumah tersimpan di HP ini.`;
 }
 function bukaForm(b, titik) {
@@ -337,7 +337,7 @@ $('#bUtara').onclick = () => map.setBearing(0);
 let mode = 0, disentuh = false;
 function aturMode(m) {
   mode = m;
-  $('#bIkuti').textContent = ['Ikuti saya', 'Mengikuti', 'Searah HP'][m];
+  $('#bIkuti').textContent = ['Ikuti', 'Mengikuti', 'Searah HP'][m];
   $('#bIkuti').className = m ? 'utama' : '';
   window.Android?.layarNyala?.(m > 0);
 }
