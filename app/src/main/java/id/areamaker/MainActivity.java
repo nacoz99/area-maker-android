@@ -7,6 +7,17 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
+import org.json.JSONObject;
+import java.util.Scanner;
+import java.net.URL;
+import java.net.HttpURLConnection;
+import android.provider.Settings;
+import android.os.Environment;
+import android.content.IntentFilter;
+import android.content.Context;
+import android.content.BroadcastReceiver;
+import android.app.DownloadManager;
+import android.app.AlertDialog;
 import android.provider.MediaStore;
 import android.webkit.*;
 import android.widget.Toast;
@@ -21,6 +32,15 @@ public class MainActivity extends Activity {
     private GeolocationPermissions.Callback izinLokasi;
     private String asal, isiCadangan;
     private Uri fotoKamera;
+    private long idUnduhan = -1;
+    private static final String REPO_APK = "nacoz99/area-maker-apk";
+
+    private final BroadcastReceiver selesaiUnduh = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context c, Intent i) {
+            if (i.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -2) == idUnduhan) pasang();
+        }
+    };
 
     @Override
     protected void onCreate(Bundle b) {
@@ -101,6 +121,74 @@ public class MainActivity extends Activity {
         });
 
         web.loadUrl("https://" + HOST + "/index.html");
+
+        registerReceiver(selesaiUnduh, new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
+                Context.RECEIVER_EXPORTED);
+        cekUpdate();
+    }
+
+    @Override
+    protected void onDestroy() {
+        unregisterReceiver(selesaiUnduh);
+        super.onDestroy();
+    }
+
+    private void cekUpdate() {
+        new Thread(() -> {
+            try {
+                HttpURLConnection k = (HttpURLConnection) new URL(
+                        "https://api.github.com/repos/" + REPO_APK + "/releases/latest").openConnection();
+                k.setConnectTimeout(10000);
+                k.setReadTimeout(10000);
+                JSONObject rilis;
+                try (Scanner s = new Scanner(k.getInputStream(), "UTF-8").useDelimiter("\\A")) {
+                    rilis = new JSONObject(s.next());
+                }
+                long baru = Long.parseLong(rilis.getString("tag_name").substring(1));
+                long ini = getPackageManager().getPackageInfo(getPackageName(), 0).getLongVersionCode();
+                if (baru <= ini) return;
+                String url = rilis.getJSONArray("assets").getJSONObject(0).getString("browser_download_url");
+                runOnUiThread(() -> {
+                    if (isFinishing()) return;
+                    new AlertDialog.Builder(this)
+                            .setTitle("Versi baru tersedia")
+                            .setMessage("Unduh dan pasang sekarang?")
+                            .setPositiveButton("Update", (d, w) -> unduh(url, baru))
+                            .setNegativeButton("Nanti", null)
+                            .show();
+                });
+            } catch (Exception e) {
+                // Tidak ada sinyal atau belum ada rilis: coba lagi saat dibuka berikutnya
+            }
+        }).start();
+    }
+
+    private void unduh(String url, long versi) {
+        DownloadManager.Request r = new DownloadManager.Request(Uri.parse(url));
+        r.setTitle("Update Area Maker");
+        r.setMimeType("application/vnd.android.package-archive");
+        r.setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS,
+                "AreaMaker-" + versi + "-" + System.currentTimeMillis() + ".apk");
+        idUnduhan = getSystemService(DownloadManager.class).enqueue(r);
+        pesan("Mengunduh update...");
+    }
+
+    private void pasang() {
+        Uri apk = getSystemService(DownloadManager.class).getUriForDownloadedFile(idUnduhan);
+        if (apk == null) {
+            pesan("Unduhan update gagal");
+            return;
+        }
+        if (!getPackageManager().canRequestPackageInstalls()) {
+            pesan("Izinkan pemasangan, lalu buka ulang Area Maker");
+            startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:" + getPackageName())));
+            return;
+        }
+        Intent i = new Intent(Intent.ACTION_VIEW);
+        i.setDataAndType(apk, "application/vnd.android.package-archive");
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        startActivity(i);
     }
 
     @JavascriptInterface
