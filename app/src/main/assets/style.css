@@ -45,3 +45,5 @@ li button{width:100%;text-align:left;border:0;padding:4px 0}
 #urutan li p{margin:2px 0 6px}
 #bUtara{position:fixed;z-index:1000;left:10px;top:calc(68px + env(safe-area-inset-top));box-shadow:0 2px 8px #0006}
 #bUtara[hidden]{display:none}
+.jalan{background:none;border:0}
+.jalan span{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-size:14px;font-weight:600;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000,0 0 2px #000;pointer-events:none}

@@ -7,7 +7,7 @@ catch { alert('Data tersimpan tidak bisa dibaca.'); }
 const map = L.map('map', { zoomControl: false, rotate: true, touchRotate: true, rotateControl: false }).setView([-0.95, 100.42], 12);
 const lapis = {
   satelit: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-    { maxZoom: 21, maxNativeZoom: 17, detectRetina: true, attribution: 'Tiles © Esri' }),
+    { maxZoom: 21, maxNativeZoom: 17, detectRetina: true, zIndex: 1, keepBuffer: 4, updateWhenIdle: false, attribution: 'Tiles © Esri, nama jalan © OpenStreetMap' }),
   jalan: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
     { maxZoom: 20, maxNativeZoom: 19, attribution: '© OpenStreetMap' })
 };
@@ -454,7 +454,7 @@ async function pakaiGoogle(key) {
   if (dipakai) map.removeLayer(lapis.satelit);
   lapis.satelit = L.tileLayer(
     `https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=${s.session}&key=${encodeURIComponent(key)}`,
-    { maxZoom: 21, maxNativeZoom: 20, attribution: 'Google Maps' });
+    { maxZoom: 21, maxNativeZoom: 20, zIndex: 1, attribution: 'Google Maps' });
   lapis.satelit.punyaNama = true;
   if (dipakai) lapis.satelit.addTo(map);
   aturNama();
@@ -471,15 +471,49 @@ $('#bGoogle').onclick = async () => {
 };
 if (localStorage.getItem(KUNCI_G)) pakaiGoogle(localStorage.getItem(KUNCI_G)).catch(e => console.warn(e.message));
 
-// Nama jalan dan tempat di atas satelit Esri (satelit Google sudah punya sendiri)
-const namaPeta = L.layerGroup(['World_Transportation', 'Reference/World_Boundaries_and_Places'].map((n, i) =>
-  L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/${n.includes('/') ? n : 'Reference/' + n}/MapServer/tile/{z}/{y}/{x}`,
-    { maxZoom: 21, maxNativeZoom: 17, zIndex: 2 + i })));
+// Lapisan dasar buram di bawah satelit, supaya tidak ada kotak kosong saat gambar tajam belum turun
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+  { maxZoom: 21, maxNativeZoom: 11, zIndex: 0, keepBuffer: 4 }).addTo(map);
+
+// Nama jalan dari OpenStreetMap, ditulis tegak seperti di Google Maps
+const namaPeta = L.layerGroup();
 let tampilNama = localStorage.getItem('areamaker-nama') !== 'tidak';
-function aturNama() {
-  if (tampilNama && jenis === 'satelit' && !lapis.satelit.punyaNama) namaPeta.addTo(map);
-  else namaPeta.remove();
+let jalan = [], pusatUnduh, pusatGambar, zoomGambar, sedangUnduh = false, cobaLagi = 0;
+function namaAktif() {
+  return tampilNama && jenis === 'satelit' && !lapis.satelit.punyaNama && map.getZoom() >= 16;
 }
+function gambarNama() {
+  const c = map.getCenter();
+  pusatGambar = c; zoomGambar = map.getZoom();
+  namaPeta.clearLayers();
+  const dekat = {};
+  jalan.forEach(w => w.geometry?.forEach(p => {
+    const jauh = map.distance(c, [p.lat, p.lon]);
+    if (jauh < 500 && (!dekat[w.tags.name] || jauh < dekat[w.tags.name].jauh)) dekat[w.tags.name] = { jauh, p };
+  }));
+  Object.entries(dekat).forEach(([nama, x]) => L.marker([x.p.lat, x.p.lon], {
+    interactive: false, keyboard: false, zIndexOffset: -1000,
+    icon: L.divIcon({ className: 'jalan', iconSize: [0, 0], html: el('span', nama) })
+  }).addTo(namaPeta));
+}
+async function aturNama() {
+  if (!namaAktif()) { namaPeta.remove(); pusatGambar = null; return; }
+  namaPeta.addTo(map);
+  const c = map.getCenter();
+  if (!pusatGambar || zoomGambar !== map.getZoom() || map.distance(c, pusatGambar) > 60) gambarNama();
+  if (sedangUnduh || Date.now() < cobaLagi || (pusatUnduh && map.distance(c, pusatUnduh) < 600)) return;
+  sedangUnduh = true;
+  try {
+    const q = `[out:json][timeout:20];way(around:1200,${c.lat},${c.lng})[highway][name];out tags geom;`;
+    const r = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: new URLSearchParams({ data: q }) });
+    if (!r.ok) throw new Error(r.status);
+    jalan = (await r.json()).elements;
+    pusatUnduh = c;
+    if (namaAktif()) gambarNama();
+  } catch { cobaLagi = Date.now() + 20000; }
+  sedangUnduh = false;
+}
+map.on('moveend zoomend', aturNama);
 $('#bNama').onclick = () => {
   tampilNama = !tampilNama;
   localStorage.setItem('areamaker-nama', tampilNama ? 'ya' : 'tidak');
