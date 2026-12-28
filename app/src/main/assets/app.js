@@ -74,11 +74,11 @@ function simpan() {
 function cocok(b) {
   const q = $('#cari').value.toLowerCase();
   const a = $('#pilihArea').value;
-  return (!a || b.area === a) && [b.nama, b.hp, b.area, b.catatan].join(' ').toLowerCase().includes(q);
+  return (!a || b.area === a) && [b.nama, b.hp, b.alamat, b.area, b.catatan].join(' ').toLowerCase().includes(q);
 }
 function kartu(b) {
   const k = el('div', '', { className: 'kartu' });
-  k.append(el('strong', b.nama), el('p', [b.hp, b.area, b.catatan].filter(Boolean).join('\n')));
+  k.append(el('strong', b.nama), el('p', [b.hp, b.alamat, b.area, b.catatan].filter(Boolean).join('\n')));
   const geser = el('div', '', { className: 'geser', hidden: true });
   const jumlah = el('p');
   foto('get', b.id).then(v => {
@@ -216,6 +216,7 @@ function bukaForm(b, titik) {
   tampilForm(s);
   s.siap = b ? foto('get', b.id).then(v => { s.foto = daftarFoto(v); tampilForm(s); }) : Promise.resolve();
   $('#bSimpan').disabled = false;
+  if (b) ['nama', 'hp', 'alamat', 'area', 'catatan'].forEach(n => f.elements[n].value = b[n] || '');
   $('#judul').textContent = b ? 'Ubah data buyer' : 'Tandai rumah buyer';
   map.closePopup();
   $('#dForm').showModal();
@@ -313,7 +314,63 @@ $('#bTambah').onclick = () => {
 $('#bDaftar').onclick = () => { gambar(); $('#dDaftar').showModal(); };
 $('#bMenu').onclick = () => $('#dMenu').showModal();
 $('#cari').oninput = gambar;
-$('#cari').onkeydown = e => { if (e.key === 'Enter') $('#bDaftar').click(); };
+// Pencarian: buyer tersimpan, koordinat/link lokasi, lalu alamat online
+let pinCari;
+function keTitik(lat, lng, nama) {
+  $('#dCari').close();
+  $('#cari').value = ''; gambar();
+  pinCari?.remove();
+  const isi = el('div', '', { className: 'kartu' });
+  isi.append(el('p', nama), el('button', 'Tandai rumah di sini', { onclick: () => {
+    bukaForm(null, L.latLng(lat, lng)); pinCari.remove();
+  }}));
+  map.setView([lat, lng], 18);
+  pinCari = L.circleMarker([lat, lng], { radius: 10, color: '#fff', weight: 3, fillColor: '#f59f00', fillOpacity: 1 })
+    .addTo(map).bindPopup(isi).openPopup();
+}
+function baris(teks, aksi) {
+  const li = el('li');
+  li.append(el('button', teks, { onclick: aksi }));
+  $('#hasilCari').append(li);
+}
+let nomorCari = 0;
+async function cariAlamat() {
+  const q = $('#cari').value.trim();
+  if (!q) return;
+  const nomor = ++nomorCari;
+  $('#cari').blur();
+  const k = q.match(/(-?\d{1,2}\.\d{3,})\s*(?:,|%2C)\s*(-?\d{2,3}\.\d{3,})/i);
+  if (k) { keTitik(+k[1], +k[2], 'Lokasi dari koordinat'); return; }
+  $('#hasilCari').replaceChildren();
+  const kata = q.toLowerCase().split(/[\s,.]+/).filter(Boolean);
+  data.filter(b => {
+    const isi = [b.nama, b.hp, b.alamat, b.area, b.catatan].join(' ').toLowerCase();
+    return kata.every(x => isi.includes(x));
+  }).forEach(b => baris(`Tersimpan: ${b.nama} ${b.alamat || b.area || ''}`, () => {
+    $('#dCari').close(); $('#cari').value = ''; gambar();
+    map.setView([b.lat, b.lng], 18); pin[b.id].openPopup();
+  }));
+  const li = el('li');
+  li.append(el('a', 'Cari di Google Maps', { target: '_blank',
+    href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}` }));
+  const status = el('li', 'Mencari alamat online...');
+  $('#hasilCari').append(li, status);
+  $('#dCari').showModal();
+  try {
+    const u = new URL('https://nominatim.openstreetmap.org/search');
+    u.search = new URLSearchParams({ q, format: 'jsonv2', limit: 5, countrycodes: 'id', 'accept-language': 'id' });
+    if (posisi) u.searchParams.set('viewbox', [posisi.lng - 0.5, posisi.lat + 0.5, posisi.lng + 0.5, posisi.lat - 0.5].join(','));
+    const r = await fetch(u);
+    if (!r.ok) throw new Error(r.status);
+    const hasil = await r.json();
+    if (nomor !== nomorCari) return;
+    status.textContent = hasil.length ? 'Perkiraan dari OpenStreetMap, cek lagi di lapangan:' : 'Alamat tidak ditemukan online.';
+    hasil.forEach(x => baris(x.display_name, () => keTitik(+x.lat, +x.lon, x.display_name)));
+  } catch {
+    if (nomor === nomorCari) status.textContent = 'Pencarian online gagal. Cek internet.';
+  }
+}
+$('#cari').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); cariAlamat(); } };
 $('#pilihArea').onchange = gambar;
 $('#bJenis').onclick = () => {
   map.removeLayer(lapis[jenis]);

@@ -27,6 +27,7 @@
     <h2 id="judul">Rumah buyer</h2>
     <label>Nama buyer<input name="nama" required></label>
     <label>Nomor HP<input name="hp" type="tel"></label>
+    <label>Alamat di resi<textarea name="alamat" rows="2"></textarea></label>
     <label>Area / kampung<input name="area" list="areas"></label>
     <datalist id="areas"></datalist>
     <label>Patokan rumah<textarea name="catatan" rows="3" placeholder="Pagar hijau, sebelah warung"></textarea></label>
@@ -71,6 +72,12 @@
   </div>
   <ul id="urutan"></ul>
   <menu><button id="bKosong">Kosongkan</button><button data-tutup>Tutup</button></menu>
+</dialog>
+
+<dialog id="dCari">
+  <h2>Hasil pencarian</h2>
+  <ul id="hasilCari"></ul>
+  <menu><button data-tutup>Tutup</button></menu>
 </dialog>
 
 <dialog id="dMenu">
