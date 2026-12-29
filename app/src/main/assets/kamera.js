@@ -166,7 +166,7 @@ window.kameraSiap = async () => {
 
 
 // STAGE 9: Grid foto bukti lokasi 2, 4, atau 6 foto.
-let jumlahGrid = 2;
+let jumlahGrid = 1;
 let fotoGrid = [];
 
 function perbaruiGrid() {
@@ -178,9 +178,10 @@ function perbaruiGrid() {
   if (!pilih || !status || !tombol || !reset) return;
 
   jumlahGrid = Number(pilih.value);
-  if (![2, 4, 6].includes(jumlahGrid)) jumlahGrid = 2;
+  if (![1, 2, 4, 6].includes(jumlahGrid)) jumlahGrid = 1;
 
-  status.textContent = `Grid ${jumlahGrid} foto · ${fotoGrid.length}/${jumlahGrid} terisi`;
+  status.textContent = jumlahGrid === 1 ? '1 foto, langsung tersimpan'
+    : `Grid ${jumlahGrid} foto · ${fotoGrid.length}/${jumlahGrid} terisi`;
   reset.disabled = fotoGrid.length === 0;
   tombol.textContent = fotoGrid.length === jumlahGrid ? 'Grid penuh' : 'Ambil foto';
   tombol.disabled = fotoGrid.length >= jumlahGrid || !$('#video').videoWidth;
@@ -241,8 +242,8 @@ function jepret() {
 
   if (!posisi && !confirm('GPS belum siap. Ambil foto tanpa lokasi?')) return;
 
-  // Batasi lebar tiap panel agar kolase tidak terlalu besar untuk memori HP.
-  const rasio = Math.min(1, 1200 / v.videoWidth);
+  // Panel grid dibatasi agar kolase tidak terlalu besar untuk memori HP. Foto tunggal ukuran penuh.
+  const rasio = jumlahGrid === 1 ? 1 : Math.min(1, 1200 / v.videoWidth);
   const w = Math.round(v.videoWidth * rasio);
   const h = Math.round(v.videoHeight * rasio);
 
@@ -253,6 +254,12 @@ function jepret() {
   const g = c.getContext('2d');
   g.drawImage(v, 0, 0, w, h);
   gambarCap(g, w, h);
+
+  if (jumlahGrid === 1) {
+    const ok = window.Android?.simpanFoto?.(c.toDataURL('image/jpeg', 0.92).split(',')[1], `AreaMaker_${Date.now()}.jpg`);
+    $('#statusGrid').textContent = ok ? 'Foto tersimpan di Galeri' : 'Gagal menyimpan foto';
+    return;
+  }
 
   fotoGrid.push(c);
   perbaruiGrid();
