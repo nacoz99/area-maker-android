@@ -225,3 +225,10 @@ nav button::before{content:"";width:24px;height:24px;flex:none;background:curren
   font-variant-numeric: tabular-nums;
 }
 #panelMarkerManual .aksi { margin-top: 8px; }
+
+#saran{position:fixed;z-index:1001;left:10px;right:10px;top:calc(66px + env(safe-area-inset-top));max-height:45vh;overflow-y:auto;margin:0;padding:0 12px;background:var(--kertas);border-radius:8px;box-shadow:0 4px 14px #0006}
+#saran[hidden]{display:none}
+#saran li{display:flex;align-items:center;gap:8px}
+#saran li .pilih{flex:1;min-width:0;width:auto}
+#saran small{display:block;font-weight:400;color:#555;overflow-wrap:anywhere}
+#saran a{padding:10px 14px;border:1px solid var(--garis);border-radius:8px;font-size:14px;font-weight:600;text-decoration:none;color:var(--tinta)}

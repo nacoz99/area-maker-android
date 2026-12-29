@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#c8102e">
+<title>Area Maker</title>
+<link rel="stylesheet" href="leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="map"></div>
+
+<section id="panelMarkerManual" hidden>
+  <strong>Atur titik rumah</strong>
+  <p id="petunjukMarkerManual">Geser pin ke posisi rumah.</p>
+  <div id="koordinatManual">Lat: - | Lng: -</div>
+  <div class="aksi">
+    <button id="bBatalMarker" type="button">Batal</button>
+    <button id="bPakaiMarker" type="button" class="utama">Gunakan titik ini</button>
+  </div>
+</section>
+<header>
+  <input id="cari" type="search" placeholder="Cari nama, HP, alamat / tempel link Google Maps" aria-label="Cari buyer">
+</header>
+<button id="bRingkasan" type="button">Ringkasan kerja</button>
+<div id="akurasi" hidden></div>
+<button id="bUtara" hidden>Utara di atas</button>
+<nav>
+  <button id="bAntar">Antar</button>
+  <button id="bDaftar">Daftar</button>
+  <button id="bKamera">Kamera</button>
+  <button id="bTambah" class="utama">Tandai</button>
+  <button id="bIkuti">Ikuti</button>
+  <button id="bLokasi">Lokasi</button>
+  <button id="bMenu">Menu</button>
+</nav>
+
+<dialog id="dForm">
+  <form method="dialog" id="form">
+    <h2 id="judul">Rumah buyer</h2>
+    <label>Nama buyer<input name="nama" required></label>
+    <label>Nomor HP<input name="hp" type="tel"></label>
+    <label>Alamat di resi<textarea name="alamat" rows="2"></textarea></label>
+    <label>Area / kampung<input name="area" list="areas"></label>
+    <datalist id="areas"></datalist>
+    <label>Patokan rumah<textarea name="catatan" rows="3" placeholder="Pagar hijau, sebelah warung"></textarea></label>
+    <div id="pratinjau" class="geser" hidden></div>
+    <div class="aksi">
+      <label class="tombol">Ambil foto<input class="fFoto" type="file" accept="image/*" capture="environment" hidden></label>
+      <label class="tombol">Dari galeri<input class="fFoto" type="file" accept="image/*" multiple hidden></label>
+    </div>
+    <menu><button type="button" id="bBatal">Batal</button><button id="bSimpan" class="utama">Simpan</button></menu>
+  </form>
+</dialog>
+
+<dialog id="dDaftar">
+  <h2>Daftar buyer</h2>
+  <select id="pilihArea" aria-label="Pilih area"></select>
+  <ul id="daftar"></ul>
+  <menu><button data-tutup>Tutup</button></menu>
+</dialog>
+
+
+<dialog id="dAsistenWA">
+  <h2>Asisten Pesan WhatsApp</h2>
+  <p id="infoWA"></p>
+  <label>Pilih pesan
+    <select id="templateWA">
+      <option value="menuju">Kurir menuju lokasi</option>
+      <option value="lokasi">Minta patokan / share location</option>
+      <option value="cod">Pemberitahuan COD</option>
+      <option value="selesai">Paket sudah diterima</option>
+    </select>
+  </label>
+  <label>Isi pesan
+    <textarea id="pesanWA" rows="6"></textarea>
+  </label>
+  <div class="aksi">
+    <button id="salinPesanWA" class="utama">Salin pesan</button>
+    <button id="kirimWA">Buka WhatsApp</button>
+    <button id="kirimWABisnis">Buka WA Business</button>
+  </div>
+  <menu><button data-tutup>Tutup</button></menu>
+</dialog>
+
+<dialog id="dWa">
+  <h2>Hubungi lewat</h2>
+  <div class="aksi">
+    <button id="bWa">WhatsApp</button>
+    <button id="bWaBisnis">WA Business</button>
+  </div>
+  <menu><button data-tutup>Batal</button></menu>
+</dialog>
+
+<dialog id="dFoto">
+  <div id="fotoBesar" class="geser"></div>
+  <p id="nomorFoto"></p>
+  <menu><button data-tutup>Tutup</button></menu>
+</dialog>
+
+<dialog id="dRingkasan">
+  <h2>Ringkasan kerja hari ini</h2>
+  <p class="dashboardSub">Data dihitung dari daftar antaran di HP ini.</p>
+  <div id="kartuStat" class="statGrid"></div>
+  <section class="codRingkas"><strong>Rekap COD</strong><p id="rekapCod">Belum ada data COD.</p></section>
+  <menu><button data-tutup>Tutup</button></menu>
+</dialog>
+
+<dialog id="dCariResi">
+  <h2>Cari paket berdasarkan resi</h2>
+  <input id="cariResiTersimpan" type="search" placeholder="Nomor resi atau nama penerima">
+  <ul id="hasilCariResi"></ul>
+  <menu><button data-tutup>Tutup</button></menu>
+</dialog>
+
+<dialog id="dAntar">
+  <h2>Antar hari ini</h2>
+  <div class="aksi">
+    <button id="bPindai" class="utama">Pindai resi J&amp;T</button>
+    <button id="bKetik">Ketik resi</button>
+    <button id="bCariResi">Cari resi tersimpan</button>
+  </div>
+  <div id="statusResi" hidden></div>
+  <input id="cariAntar" type="search" placeholder="Cari nama atau HP buyer di resi" aria-label="Tambah buyer">
+  <ul id="pilihan"></ul>
+  <div class="aksi">
+    <button id="bDekat" class="utama">Terdekat dulu</button>
+    <button id="bJauh">Terjauh dulu</button>
+  </div>
+  <section id="fokusAntar" aria-live="polite"></section>
+  <ul id="urutan"></ul>
+  <menu><button id="bKosong">Kosongkan</button><button data-tutup>Tutup</button></menu>
+</dialog>
+
+
+<dialog id="dPOD">
+  <h2>Bukti pengantaran</h2>
+  <p id="tujuanPOD"></p>
+  <form id="formPOD">
+    <label>Nama penerima
+      <input id="namaPenerima" required placeholder="Nama orang yang menerima paket">
+    </label>
+    <label>Foto bukti pengantaran
+      <input id="fotoPOD" type="file" accept="image/*" capture="environment" required>
+    </label>
+    <img id="previewPOD" class="previewPOD" hidden alt="Pratinjau foto bukti">
+    <label>Catatan (opsional)
+      <textarea id="catatanPOD" rows="2" placeholder="Contoh: diterima keluarga / dititipkan satpam"></textarea>
+    </label>
+    <menu>
+      <button type="button" onclick="document.getElementById('dPOD').close()">Batal</button>
+      <button id="simpanPOD" class="utama" type="submit">Simpan bukti & selesai</button>
+    </menu>
+  </form>
+</dialog>
+
+<dialog id="dRiwayatPOD">
+  <h2>Riwayat bukti pengantaran</h2>
+  <ul id="daftarRiwayatPOD"></ul>
+  <menu><button data-tutup>Tutup</button></menu>
+</dialog>
+
+<dialog id="dCari">
+  <h2>Hasil pencarian</h2>
+  <ul id="hasilCari"></ul>
+  <menu><button data-tutup>Tutup</button></menu>
+</dialog>
+
+<dialog id="dMenu">
+  <h2>Menu</h2>
+  <p id="info"></p>
+  <button id="bJenis">Ganti peta satelit / jalan</button>
+  <button id="bNama">Tampilkan / sembunyikan nama jalan</button>
+  <button id="bGoogle">Atur peta satelit Google</button>
+  <button id="bCadang">Simpan cadangan</button>
+  <button id="bRiwayatPOD">Riwayat pengantaran</button>
+  <label class="tombol">Pulihkan cadangan<input id="fPulih" type="file" accept=".json,application/json" hidden></label>
+  <menu><button data-tutup>Tutup</button></menu>
+</dialog>
+
+<script src="leaflet.js"></script>
+<script src="leaflet-rotate.js"></script>
+<dialog id="dKamera">
+  <div id="kontrolGrid">
+    <label>Jumlah foto
+      <select id="pilihGrid">
+        <option value="2">Grid 2 foto</option>
+        <option value="4">Grid 4 foto</option>
+        <option value="6">Grid 6 foto</option>
+      </select>
+    </label>
+    <span id="statusGrid">Grid 2 foto · 0/2 terisi</span>
+    <button id="bResetGrid" type="button" disabled>Ulangi</button>
+  </div>
+  <div id="layarKamera">
+    <video id="video" autoplay muted playsinline></video>
+    <canvas id="cap"></canvas>
+  </div>
+  <p id="statusKamera"></p>
+  <div id="tombolKamera">
+    <button id="bTutupKamera" type="button">Tutup</button>
+    <button id="bJepret" class="utama" type="button">Ambil foto</button>
+  </div>
+</dialog>
+
+<script src="app.js"></script>
+<script src="kamera.js"></script>
+</body>
+</html>
