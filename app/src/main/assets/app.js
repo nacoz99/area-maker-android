@@ -840,10 +840,53 @@ window.lokasi = (lat, lng, teliti, laju) => {
 };
 
 $('#bLokasi').onclick = () => posisi ? map.setView(posisi, 18) : alert('Lokasi belum didapat. Nyalakan GPS dan izinkan lokasi di browser.');
-$('#bTambah').onclick = () => {
-  if (posisi && confirm('Tandai di lokasi Anda sekarang?\nPilih Batal untuk memakai titik tengah peta.')) bukaForm(null, posisi);
-  else bukaForm(null, map.getCenter());
+// STAGE 10 - MARKER MANUAL PRESISI
+let markerManual = null;
+
+function tampilKoordinatManual() {
+  if (!markerManual) return;
+  const p = markerManual.getLatLng();
+  $('#koordinatManual').textContent =
+    `Lat: ${p.lat.toFixed(7)} | Lng: ${p.lng.toFixed(7)}`;
+}
+
+function mulaiMarkerManual() {
+  markerManual?.remove();
+
+  const awal = map.getCenter();
+  markerManual = L.marker(awal, {
+    icon: ikonPin(),
+    draggable: true,
+    autoPan: true,
+    title: 'Geser pin ke posisi rumah'
+  }).addTo(map);
+
+  map.setView(awal, Math.max(map.getZoom(), 20));
+  markerManual.on('drag dragend', tampilKoordinatManual);
+  tampilKoordinatManual();
+
+  $('#panelMarkerManual').hidden = false;
+  $('#petunjukMarkerManual').textContent =
+    'Tekan dan tahan pin, lalu geser ke titik rumah yang tepat.';
+}
+
+function tutupMarkerManual() {
+  markerManual?.remove();
+  markerManual = null;
+  $('#panelMarkerManual').hidden = true;
+}
+
+$('#bTambah').onclick = mulaiMarkerManual;
+$('#bBatalMarker').onclick = tutupMarkerManual;
+
+$('#bPakaiMarker').onclick = () => {
+  if (!markerManual) return;
+  const p = markerManual.getLatLng();
+  const titik = L.latLng(p.lat, p.lng);
+  tutupMarkerManual();
+  bukaForm(null, titik);
 };
+
 $('#bDaftar').onclick = () => { gambar(); $('#dDaftar').showModal(); };
 $('#bMenu').onclick = () => $('#dMenu').showModal();
 $('#cari').oninput = gambar;
