@@ -48,65 +48,6 @@ function bungkus(g, teks, lebar) {
   return baris;
 }
 
-// Semua ukuran memakai patokan sisi pendek 1560, lalu diskalakan ke ukuran foto
-function gambarCap(g, lebar, tinggiFoto) {
-  const s = Math.min(lebar, tinggiFoto) / 1560;
-  const W = lebar / s, H = tinggiFoto / s;
-  g.save();
-  g.scale(s, s);
-  g.textBaseline = 'middle';
-  const huruf = (ukuran, tebal = 400) => g.font = `${tebal} ${ukuran}px Roboto, sans-serif`;
-  const kotak = (x, y, teks, warna) => {
-    huruf(50);
-    const w = g.measureText(teks).width + 48;
-    g.fillStyle = warna;
-    g.beginPath(); g.roundRect(x, y, w, 84, 14); g.fill();
-    g.fillStyle = '#fff';
-    g.fillText(teks, x + 24, y + 44);
-    return w;
-  };
-  const w = kotak(32, 32, arahFoto === null ? 'Arah -' : `${arahFoto}°${mata(arahFoto)}`, '#f4511e');
-  kotak(64 + w, 32, tinggi === null ? '▲ -' : `▲ ${tinggi.toFixed(1)} m`, '#0008');
-  kotak(32, 140, posisi ? koordinat(posisi) : 'Menunggu GPS', '#0008');
-
-  // Peta mini di kanan atas, di bawah koordinat kalau layar sempit
-  const S = 440, px = W - S - 40, py = W < 1400 ? 250 : 40;
-  if (petaMini) {
-    g.drawImage(petaMini, px, py, S, S);
-    const cx = px + S / 2, cy = py + S / 2;
-    if (arahFoto !== null) {
-      const a = (arahFoto - 90) * Math.PI / 180;
-      g.fillStyle = '#2ee68ab0';
-      g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, 130, a - 0.5, a + 0.5); g.fill();
-    }
-    g.fillStyle = '#1a73e8'; g.strokeStyle = '#fff'; g.lineWidth = 8;
-    g.beginPath(); g.arc(cx, cy, 20, 0, 7); g.fill(); g.stroke();
-    g.fillStyle = '#fff'; huruf(24);
-    g.shadowColor = '#000'; g.shadowBlur = 6;
-    g.fillText('© Esri', px + 14, py + S - 22);
-    g.shadowBlur = 0;
-    g.lineWidth = 6;
-    g.strokeRect(px, py, S, S);
-  }
-
-  g.shadowColor = '#000c'; g.shadowBlur = 10 * s;
-  g.fillStyle = '#fff';
-  huruf(52);
-  const isiAlamat = alamat ? bungkus(g, alamat, Math.min(W - 420, 1100)) : ['Alamat belum tersedia'];
-  const kini = new Date();
-  const waktu = `${kini.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} ` +
-    `${String(kini.getHours()).padStart(2, '0')}:${String(kini.getMinutes()).padStart(2, '0')}`;
-  const atas = H - 60 - isiAlamat.length * 70 - 100;
-  huruf(56); g.fillText(waktu, 80, atas + 30);
-  huruf(52); isiAlamat.forEach((t, i) => g.fillText(t, 80, atas + 130 + i * 70));
-  g.fillStyle = '#c8102e';
-  g.fillRect(40, atas, 8, H - 50 - atas);
-  g.fillStyle = '#fff';
-  g.textAlign = 'right';
-  huruf(56, 700); g.fillText('Area Maker', W - 32, H - 70);
-  g.restore();
-}
-
 function perbarui() {
   const v = $('#video'), c = $('#cap');
   if (posisi) {

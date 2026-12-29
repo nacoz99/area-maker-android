@@ -133,14 +133,21 @@
     <canvas id="cap"></canvas>
   </div>
   <p id="statusKamera"></p>
+  <div id="panelTemplat" hidden>
+    <div class="kepala"><strong>Templat</strong><button id="bTutupTemplat" type="button">Selesai</button></div>
+    <input id="judulCap" maxlength="30" placeholder="Judul sendiri, misalnya nama Anda" aria-label="Judul cap">
+    <div id="daftarTemplat"></div>
+  </div>
   <div id="tombolKamera">
     <button id="bTutupKamera" type="button">Tutup</button>
+    <button id="bTemplat" type="button">Templat</button>
     <button id="bJepret" class="utama" type="button">Ambil foto</button>
   </div>
 </dialog>
 
 <script src="app.js"></script>
 <script src="kamera.js"></script>
+<script src="templat.js"></script>
 <script src="cari.js"></script>
 </body>
 </html>

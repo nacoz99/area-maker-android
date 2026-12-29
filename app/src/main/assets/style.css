@@ -232,3 +232,13 @@ nav button::before{content:"";width:24px;height:24px;flex:none;background:curren
 #saran li .pilih{flex:1;min-width:0;width:auto}
 #saran small{display:block;font-weight:400;color:#555;overflow-wrap:anywhere}
 #saran a{padding:10px 14px;border:1px solid var(--garis);border-radius:8px;font-size:14px;font-weight:600;text-decoration:none;color:var(--tinta)}
+
+#panelTemplat{position:absolute;z-index:5;left:0;right:0;bottom:0;max-height:62%;display:flex;flex-direction:column;gap:8px;padding:12px 12px calc(12px + env(safe-area-inset-bottom));background:var(--kertas);color:var(--tinta);border-radius:16px 16px 0 0}
+#panelTemplat[hidden]{display:none}
+#panelTemplat .kepala{display:flex;justify-content:space-between;align-items:center}
+#panelTemplat .kepala button{padding:6px 14px}
+#judulCap{width:100%}
+#daftarTemplat{display:grid;grid-template-columns:1fr 1fr;gap:8px;overflow-y:auto;min-height:0}
+#daftarTemplat button{padding:4px;font-size:13px;min-width:0}
+#daftarTemplat button.dipilih{border:3px solid var(--merah);padding:2px}
+#daftarTemplat canvas{display:block;width:100%;height:auto;border-radius:6px;margin-bottom:4px}
