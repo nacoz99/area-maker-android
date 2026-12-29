@@ -69,7 +69,7 @@ li .resi button{width:auto;padding:6px 10px;border:1px solid var(--garis)}
 #statusKamera{margin:6px 10px;text-align:center;font-size:14px}
 #tombolKamera{display:flex;justify-content:space-between;gap:10px;padding:8px 14px calc(16px + env(safe-area-inset-bottom))}
 #bJepret{flex:1;border-radius:30px}
-nav{position:fixed;z-index:1000;left:0;right:0;bottom:0;height:var(--bawah);display:grid;grid-template-columns:repeat(7,1fr);background:var(--kertas);border-top:1px solid var(--garis);padding:0 2px env(safe-area-inset-bottom)}
+nav{position:fixed;z-index:1000;left:0;right:0;bottom:0;height:var(--bawah);display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--kertas);border-top:1px solid var(--garis);padding:0 2px env(safe-area-inset-bottom)}
 nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;padding:4px 0;border:0;border-radius:10px;margin:4px 1px;font-size:11px;line-height:1.1}
 nav button::before{content:"";width:24px;height:24px;flex:none;background:currentColor;-webkit-mask:var(--ikon) center/contain no-repeat;mask:var(--ikon) center/contain no-repeat}
 #bAntar{--ikon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M2%206h11v10H2zM13%209h5l4%204v3h-9z%27/%3E%3Ccircle%20cx%3D%276%27%20cy%3D%2718%27%20r%3D%272%27/%3E%3Ccircle%20cx%3D%2717%27%20cy%3D%2718%27%20r%3D%272%27/%3E%3C/svg%3E")}
