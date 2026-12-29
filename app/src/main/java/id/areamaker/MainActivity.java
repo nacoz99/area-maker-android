@@ -293,6 +293,56 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
         }).start();
     }
 
+    // STAGE 11 - Perluas link pendek Google Maps
+    @JavascriptInterface
+    public String perluasLinkMaps(String link) {
+        HttpURLConnection koneksi = null;
+        try {
+            Uri uri = Uri.parse(link);
+            String host = uri.getHost();
+            if (host == null ||
+                !(host.equals("maps.app.goo.gl") ||
+                  host.equals("goo.gl") ||
+                  host.equals("www.google.com") ||
+                  host.equals("google.com") ||
+                  host.equals("maps.google.com"))) {
+                return "";
+            }
+
+            URL url = new URL(link);
+            for (int i = 0; i < 8; i++) {
+                koneksi = (HttpURLConnection) url.openConnection();
+                koneksi.setInstanceFollowRedirects(false);
+                koneksi.setConnectTimeout(10000);
+                koneksi.setReadTimeout(10000);
+                koneksi.setRequestMethod("GET");
+                koneksi.setRequestProperty("User-Agent",
+                    "Mozilla/5.0 (Linux; Android) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");
+                koneksi.setRequestProperty("Range", "bytes=0-0");
+
+                int status = koneksi.getResponseCode();
+                String lokasi = koneksi.getHeaderField("Location");
+
+                if (status >= 300 && status < 400 && lokasi != null) {
+                    url = new URL(url, lokasi);
+                    koneksi.disconnect();
+                    koneksi = null;
+                    continue;
+                }
+
+                String hasil = koneksi.getURL().toString();
+                koneksi.disconnect();
+                koneksi = null;
+                return hasil;
+            }
+        } catch (Exception e) {
+            android.util.Log.w("AreaMaker", "Gagal membuka link Maps", e);
+        } finally {
+            if (koneksi != null) koneksi.disconnect();
+        }
+        return "";
+    }
+
     // Pemindai bawaan Google Play, tidak perlu izin kamera
     @JavascriptInterface
     public void pindaiResi() {

@@ -910,11 +910,59 @@ function baris(teks, aksi) {
   $('#hasilCari').append(li);
 }
 let nomorCari = 0;
+// STAGE 11 - Baca koordinat dari link Google Maps
+function koordinatDariLink(teks) {
+  let isi = String(teks || '');
+  try { isi = decodeURIComponent(isi); } catch {}
+  const pola = [
+    /@(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/,
+    /[?&](?:q|query|ll|center|destination|daddr)=(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/i,
+    /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/,
+    /!2d(-?\d+(?:\.\d+)?)!3d(-?\d+(?:\.\d+)?)/
+  ];
+  for (let i = 0; i < pola.length; i++) {
+    const m = isi.match(pola[i]);
+    if (!m) continue;
+    let lat = Number(m[1]), lng = Number(m[2]);
+    if (i === 3) [lat, lng] = [lng, lat];
+    if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && (lat !== 0 || lng !== 0)) return {lat, lng};
+  }
+  return null;
+}
+
 async function cariAlamat() {
   const q = $('#cari').value.trim();
   if (!q) return;
   const nomor = ++nomorCari;
   $('#cari').blur();
+
+  // Link Google Maps: dukung URL panjang dan link pendek maps.app.goo.gl
+  if (/^(https?:\/\/)?(maps\.app\.goo\.gl|goo\.gl|www\.google\.com|google\.com|maps\.google\.com)\//i.test(q)) {
+    let link = q.startsWith("http") ? q : "https://" + q;
+    let titikLink = koordinatDariLink(link);
+
+    if (!titikLink && window.Android?.perluasLinkMaps) {
+      try {
+        const hasilLink = Android.perluasLinkMaps(link);
+        if (hasilLink) {
+          link = hasilLink;
+          titikLink = koordinatDariLink(hasilLink);
+        }
+      } catch (e) {
+        console.warn("Link Maps tidak berhasil diperluas", e);
+      }
+    }
+
+    if (nomor !== nomorCari) return;
+    if (titikLink) {
+      keTitik(titikLink.lat, titikLink.lng, 'Lokasi presisi dari link Google Maps');
+      return;
+    }
+
+    alert('Koordinat tidak ditemukan di link ini. Coba salin link lokasi langsung dari Google Maps, bukan link petunjuk arah.');
+    return;
+  }
+
   const k = q.match(/(-?\d{1,2}\.\d{3,})\s*(?:,|%2C)\s*(-?\d{2,3}\.\d{3,})/i);
   if (k) { keTitik(+k[1], +k[2], 'Lokasi dari koordinat'); return; }
   $('#hasilCari').replaceChildren();
