@@ -23,11 +23,9 @@
 <header>
   <input id="cari" type="search" placeholder="Cari nama, HP, alamat / tempel link Google Maps" aria-label="Cari buyer">
 </header>
-<button id="bRingkasan" type="button">Ringkasan kerja</button>
 <div id="akurasi" hidden></div>
 <button id="bUtara" hidden>Utara di atas</button>
 <nav>
-  <button id="bAntar">Antar</button>
   <button id="bDaftar">Daftar</button>
   <button id="bKamera">Kamera</button>
   <button id="bTambah" class="utama">Tandai</button>
@@ -41,7 +39,7 @@
     <h2 id="judul">Rumah buyer</h2>
     <label>Nama buyer<input name="nama" required></label>
     <label>Nomor HP<input name="hp" type="tel"></label>
-    <label>Alamat di resi<textarea name="alamat" rows="2"></textarea></label>
+    <label>Alamat rumah<textarea name="alamat" rows="2"></textarea></label>
     <label>Area / kampung<input name="area" list="areas"></label>
     <datalist id="areas"></datalist>
     <label>Patokan rumah<textarea name="catatan" rows="3" placeholder="Pagar hijau, sebelah warung"></textarea></label>
@@ -69,8 +67,6 @@
     <select id="templateWA">
       <option value="menuju">Kurir menuju lokasi</option>
       <option value="lokasi">Minta patokan / share location</option>
-      <option value="cod">Pemberitahuan COD</option>
-      <option value="selesai">Paket sudah diterima</option>
     </select>
   </label>
   <label>Isi pesan
@@ -99,68 +95,6 @@
   <menu><button data-tutup>Tutup</button></menu>
 </dialog>
 
-<dialog id="dRingkasan">
-  <h2>Ringkasan kerja hari ini</h2>
-  <p class="dashboardSub">Data dihitung dari daftar antaran di HP ini.</p>
-  <div id="kartuStat" class="statGrid"></div>
-  <section class="codRingkas"><strong>Rekap COD</strong><p id="rekapCod">Belum ada data COD.</p></section>
-  <menu><button data-tutup>Tutup</button></menu>
-</dialog>
-
-<dialog id="dCariResi">
-  <h2>Cari paket berdasarkan resi</h2>
-  <input id="cariResiTersimpan" type="search" placeholder="Nomor resi atau nama penerima">
-  <ul id="hasilCariResi"></ul>
-  <menu><button data-tutup>Tutup</button></menu>
-</dialog>
-
-<dialog id="dAntar">
-  <h2>Antar hari ini</h2>
-  <div class="aksi">
-    <button id="bPindai" class="utama">Pindai resi J&amp;T</button>
-    <button id="bKetik">Ketik resi</button>
-    <button id="bCariResi">Cari resi tersimpan</button>
-  </div>
-  <div id="statusResi" hidden></div>
-  <input id="cariAntar" type="search" placeholder="Cari nama atau HP buyer di resi" aria-label="Tambah buyer">
-  <ul id="pilihan"></ul>
-  <div class="aksi">
-    <button id="bDekat" class="utama">Terdekat dulu</button>
-    <button id="bJauh">Terjauh dulu</button>
-  </div>
-  <section id="fokusAntar" aria-live="polite"></section>
-  <ul id="urutan"></ul>
-  <menu><button id="bKosong">Kosongkan</button><button data-tutup>Tutup</button></menu>
-</dialog>
-
-
-<dialog id="dPOD">
-  <h2>Bukti pengantaran</h2>
-  <p id="tujuanPOD"></p>
-  <form id="formPOD">
-    <label>Nama penerima
-      <input id="namaPenerima" required placeholder="Nama orang yang menerima paket">
-    </label>
-    <label>Foto bukti pengantaran
-      <input id="fotoPOD" type="file" accept="image/*" capture="environment" required>
-    </label>
-    <img id="previewPOD" class="previewPOD" hidden alt="Pratinjau foto bukti">
-    <label>Catatan (opsional)
-      <textarea id="catatanPOD" rows="2" placeholder="Contoh: diterima keluarga / dititipkan satpam"></textarea>
-    </label>
-    <menu>
-      <button type="button" onclick="document.getElementById('dPOD').close()">Batal</button>
-      <button id="simpanPOD" class="utama" type="submit">Simpan bukti & selesai</button>
-    </menu>
-  </form>
-</dialog>
-
-<dialog id="dRiwayatPOD">
-  <h2>Riwayat bukti pengantaran</h2>
-  <ul id="daftarRiwayatPOD"></ul>
-  <menu><button data-tutup>Tutup</button></menu>
-</dialog>
-
 <dialog id="dCari">
   <h2>Hasil pencarian</h2>
   <ul id="hasilCari"></ul>
@@ -174,7 +108,6 @@
   <button id="bNama">Tampilkan / sembunyikan nama jalan</button>
   <button id="bGoogle">Atur peta satelit Google</button>
   <button id="bCadang">Simpan cadangan</button>
-  <button id="bRiwayatPOD">Riwayat pengantaran</button>
   <label class="tombol">Pulihkan cadangan<input id="fPulih" type="file" accept=".json,application/json" hidden></label>
   <menu><button data-tutup>Tutup</button></menu>
 </dialog>
